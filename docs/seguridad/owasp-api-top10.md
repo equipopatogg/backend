@@ -1,0 +1,18 @@
+# OWASP API Security Top 10 (2023) — PactoGG Backend
+
+Fecha: 2026-11-27. Versión: 1.1.0. Referencia: [OWASP API Security Top 10 2023](https://owasp.org/API-Security/editions/2023/en/0x11-t10/). El cálculo del porcentaje está en [porcentaje-seguridad.md](porcentaje-seguridad.md) y los riesgos aceptados en [riesgos-aceptados.md](riesgos-aceptados.md).
+
+| Riesgo | Cómo se mitiga | Evidencia (pruebas o archivos) | Estado |
+|---|---|---|---|
+| API1 — Autorización a nivel de objeto (IDOR) | Cada consulta parte del grupo y verifica pertenencia (`GroupAccess.RequireMemberAsync`); ids malformados → 404 | `GroupIdorTests` (11), `ContractIdorTests` (11), `ProfilePrivacyTests` | MITIGADO |
+| API2 — Autenticación rota | JWT HS256 con emisor, audiencia, vigencia (30 s de margen) y `jti` obligatorio; revocación en Redis que falla cerrada en producción; Argon2id; bloqueo tras 5 fallos; refresh rotativo con detección de reuso | `JwtTamperingTests` (13), `SessionSecurityTests` (11), `JwtTokenServiceTests`, `TokenRevocationTests`, `PasswordHasherTests` | MITIGADO |
+| API3 — Autorización a nivel de propiedad | `UnmappedMemberHandling.Disallow`: un campo no previsto (rol, saldo, verificado) → 400; los DTO de salida no llevan correo, hash ni tokens | `MassAssignmentTests`, `ProfilePrivacyTests` | MITIGADO |
+| API4 — Consumo de recursos sin límite | Límite por IP (registro, login, apodo, cuenta) y por usuario (resto) con Redis; JSON ≤ 1 MB; imágenes ≤ 5 MB; paginación 1–50 | `RateLimitTests`, `InjectionAndPayloadTests.JsonBodyOverOneMegabyte_Returns413`, `UploadAndModerationTests`, `ListQueryTests` | MITIGADO |
+| API5 — Autorización a nivel de función | Acciones de administrador y de creador validadas en el servicio (`RequireAdminAsync`, dueño del grupo); el barrido exige decisión explícita de autorización en cada ruta | `RoleEscalationTests` (12), `EndpointAuthorizationSweepTests` | MITIGADO |
+| API6 — Acceso sin restricción a flujos sensibles | Idempotency-Key en escrituras, el creador no acepta su reto, puntos virtuales sin dinero, códigos de invitación con límite | `RoleEscalationTests.Creator_CannotAcceptTheirOwnContract`, `RateLimitTests.GuessingInviteCodes_IsLimited`, `ContractRulesMoneyTests` | MITIGADO |
+| API7 — SSRF | Los enlaces de evidencia solo se aceptan HTTPS, puerto 443, sin usuario y de una lista cerrada de dominios; el servidor no los descarga | `EvidenceUrlValidatorTests`, `EvidenceUrlEdgeTests` (IP de metadatos, localhost, red interna, `file:`) | MITIGADO |
+| API8 — Configuración de seguridad incorrecta | Cabeceras (CSP `default-src 'none'`, `nosniff`, `DENY`, COOP/CORP, Permissions-Policy), HSTS en producción, `no-store` en `/auth`, CORS cerrado, errores sin trazas, request id validado; Checkov, Trivy y Dockle en CI | `HeadersAndErrorsTests` (10), `SecurityHeadersTests`, `HealthExposureTests`, `.checkov.yaml` | MITIGADO |
+| API9 — Inventario de API | `api/openapi.yaml` con las 97 operaciones; matriz endpoint → pruebas generada del código; versión en la ruta `/api/v1` y en `GET /` | `docs/matriz-pruebas-endpoints.md`, `ContractTest`, `scripts/matriz_pruebas.py` | MITIGADO |
+| API10 — Consumo inseguro de otras API | La salida del modelo de IA se valida con un esquema cerrado (`DraftSchemaValidator`); Rekognition/Comprehend fallan cerrado (503, no se guarda); tiempos máximos y circuito | `DraftSchemaValidatorTests` (8), `Spec005ContractDraftTests`, `ImageModerationPolicyTests`, `UploadAndModerationTests` | MITIGADO |
+
+Inyección (OWASP Top 10 A03) se cubre aparte: claves `$` y `.` rechazadas en todo el JSON antes de la autenticación (`InjectionAndPayloadTests`, 12 métodos).

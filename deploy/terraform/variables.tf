@@ -164,6 +164,12 @@ variable "tags" {
   default     = {}
 }
 
+variable "enable_cloudtrail" {
+  description = "Crea el trail de CloudTrail y su bucket. Apagado: la SCP de la organización niega cloudtrail:CreateTrail (F2-D69)."
+  type        = bool
+  default     = false
+}
+
 variable "alarm_email" {
   description = "Correo que recibe las alarmas de CloudWatch (vacío = solo se ven en la consola). AWS manda un correo de confirmación."
   type        = string

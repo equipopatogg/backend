@@ -25,6 +25,14 @@ tags:
   - name: Audit
   - name: Achievements
 paths:
+  /:
+    get:
+      tags: [Health]
+      operationId: root
+      summary: Nombre del servicio, versión semántica y estado (sin datos internos)
+      security: []
+      responses:
+        '200': { description: 'Envoltura data con service, version y status' }
   /health:
     get:
       tags: [Health]

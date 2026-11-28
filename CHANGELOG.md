@@ -3,6 +3,10 @@
 Versión semántica (mayor.menor.parche). La versión de la API está en `GET /` y en la imagen Docker (etiqueta por SHA/fecha); la ruta pública es `/api/v1`. El detalle de cada versión y sus decisiones está en `Memoria.md` (sección 9).
 
 ## Sin publicar
+- Pruebas: 123 unitarias y 108 de seguridad (antes 51 y 9), organizadas por riesgo de OWASP API Security Top 10.
+- `docs/seguridad/porcentaje-seguridad.md` (ASVS nivel 2: 92.5 %) y `docs/seguridad/owasp-api-top10.md`.
+- `GET /` en `api/openapi.yaml`; matriz con 97 operaciones; `docs/endpoints.md` apunta al contrato vigente.
+- Terraform: el trail de CloudTrail solo se crea con `enable_cloudtrail = true` (la SCP de la cuenta lo niega).
 - Infraestructura: grupo de seguridad por defecto de la VPC sin reglas; Checkov deja de omitir CKV2_AWS_61 y CKV2_AWS_12 (ya cumplen); CKV2_AWS_32 queda como falso positivo documentado.
 - `docs/seguridad/riesgos-aceptados.md`: cada excepción (TLSv1 de CloudFront, CloudTrail por SCP, WAF, CMK, logs) con motivo, control y cómo cerrarla.
 - Carga real con NBomber contra la API desplegada (`PerformanceTest/DeployedLoadTests.cs`) y mutación con Stryker en el workflow `calidad-extendida.yml` (cada lunes y manual).

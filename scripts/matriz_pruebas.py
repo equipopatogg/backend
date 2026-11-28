@@ -26,27 +26,29 @@ anonymous = {"/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/google
 
 # Reglas de negocio por módulo que cubren las pruebas unitarias.
 UNIT_BY_MODULE = {
-    "auth": ["PasswordHasherTests", "GoogleTokenValidatorTests", "TokenRevocationTests"],
-    "notifications": ["NotificationServiceTests"],
+    "auth": ["PasswordHasherTests", "GoogleTokenValidatorTests", "TokenRevocationTests", "JwtTokenServiceTests",
+             "OneTimeTokenStoreTests", "ClaimsPrincipalExtensionsTests"],
+    "notifications": ["NotificationServiceTests", "ListQueryTests"],
     "points": ["PointsServiceTests"],
     "reports": ["ReportServiceTests"],
     "reputation": ["ReputationRulesTests"],
     "commitments": ["CommitmentAndFameServiceTests"],
     "fame": ["CommitmentAndFameServiceTests"],
     "audit": ["AuditQueryServiceTests"],
-    "health": ["(no aplica: sin lógica propia; HealthTests y HealthExposureTests)"],
-    "contracts": ["ContractRulesTests", "TextModerationPolicyTests"],
-    "evidence": ["EvidenceUrlValidatorTests", "ImageModerationPolicyTests", "ImageProcessorTests"],
-    "votes": ["VotingRulesTests"],
+    "health": ["(no aplica: sin lógica propia; HealthTests, HealthExposureTests y HeadersAndErrorsTests)"],
+    "contracts": ["ContractRulesTests", "ContractRulesMoneyTests", "DraftSchemaValidatorTests", "TextModerationPolicyTests",
+                  "TextModerationEdgeTests", "BlockedTermsMatcherTests", "ListQueryTests"],
+    "evidence": ["EvidenceUrlValidatorTests", "EvidenceUrlEdgeTests", "ImageModerationPolicyTests", "ImageProcessorTests"],
+    "votes": ["VotingRulesTests", "VotingRulesEdgeTests"],
     "devices": ["PushPreferencesTests"],
     "users": ["ImageModerationPolicyTests", "ImageProcessorTests", "TextModerationPolicyTests"],
-    "groups": ["TextModerationPolicyTests"],
-    "tournaments": ["TextModerationPolicyTests"],
+    "groups": ["TextModerationPolicyTests", "BlockedTermsMatcherTests", "ListQueryTests"],
+    "tournaments": ["BracketBuilderTests", "TextModerationPolicyTests"],
 }
 
 def module(path):
     parts = path.split("/")
-    if path.startswith("/health"):
+    if path == "/" or path.startswith("/health"):
         return "health"
     if "evidence" in parts:
         return "evidence"

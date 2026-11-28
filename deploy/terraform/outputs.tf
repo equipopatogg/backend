@@ -60,5 +60,5 @@ output "alarms_topic" {
 
 output "cloudtrail_bucket" {
   description = "Bucket con los registros de CloudTrail (vencen a los 90 días)."
-  value       = aws_s3_bucket.trail.id
+  value       = var.enable_cloudtrail ? aws_s3_bucket.trail[0].id : null
 }

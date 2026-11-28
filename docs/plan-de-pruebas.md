@@ -1,14 +1,14 @@
 # Plan de pruebas y casos de prueba — PactoGG Backend
 
-**Versión:** 1.0.0 · **Fecha:** 2026-11-19 · **Responsable de calidad:** José G. · **Alcance:** API `Pactogg.Api` (96 operaciones: 94 en `/api/v1` + `/health` y `/health/ready`). La relación de cada endpoint con sus pruebas está en [matriz-pruebas-endpoints.md](matriz-pruebas-endpoints.md).
+**Versión:** 1.1.0 · **Fecha:** 2026-11-27 · **Responsable de calidad:** José G. · **Alcance:** API `Pactogg.Api` (97 operaciones: 94 en `/api/v1` + `GET /`, `/health` y `/health/ready`). La relación de cada endpoint con sus pruebas está en [matriz-pruebas-endpoints.md](matriz-pruebas-endpoints.md).
 
 ## 1. Estrategia
 
 | Nivel | Proyecto | Qué cubre | Herramienta | Cuándo corre |
 |---|---|---|---|---|
-| Unitarias | `UnitTest` | Reglas puras (recompensa sin dinero, enlaces, moderación de texto e imágenes, procesado de imágenes, Argon2, Google, votación, push, Índice de Palabra) y servicios por módulo con repositorios en memoria (avisos, puntos, compromisos, Fama, reportes/bloqueos, auditoría, revocación de tokens) | xUnit + FluentAssertions | Cada PR y push |
-| Integración | `IntegrationTest` | Flujos HTTP completos con la API en memoria (`WebApplicationFactory`) y repositorios falsos | xUnit | Cada PR y push |
-| Seguridad | `SecurityTest` | Barrido de las rutas registradas: 401 sin token y con token falsificado en cada ruta protegida, toda ruta con decisión de autorización explícita, solo `auth/*` y `check-nickname` anónimos; salud sin fugas; cabeceras de seguridad | xUnit | Cada PR y push |
+| Unitarias | `UnitTest` (123 métodos) | Reglas puras (bracket de torneo, consenso y quórum, paginación, formato de errores, esquema de la salida de IA, JWT y refresh, tokens de un solo uso, lista local de términos, recompensa sin dinero, enlaces, moderación de texto e imágenes, procesado de imágenes, Argon2, Google, votación, push, Índice de Palabra) y servicios por módulo con repositorios en memoria (avisos, puntos, compromisos, Fama, reportes/bloqueos, auditoría, revocación de tokens) | xUnit + FluentAssertions | Cada PR y push |
+| Integración | `IntegrationTest` (112 métodos) | Flujos HTTP completos con la API en memoria (`WebApplicationFactory`) y repositorios falsos | xUnit | Cada PR y push |
+| Seguridad | `SecurityTest` (108 métodos) | Barrido de las rutas registradas (401 sin token y con token falsificado, decisión explícita de autorización); JWT manipulado (firma, emisor, audiencia, vigencia, `alg:none`, sin `jti`, revocado); IDOR en grupos, retos, evidencias, votos y avisos; escalada de rol; asignación masiva; inyección NoSQL y cuerpos gigantes; sesión (bloqueo, reuso de refresh, logout); límite de peticiones; subida y moderación de imágenes y texto; privacidad de perfiles; cabeceras, CORS y errores. Mapa contra OWASP API Top 10 en `docs/seguridad/owasp-api-top10.md` | xUnit | Cada PR y push |
 | Contrato | `ContractTest` | `api/openapi.yaml` y Swagger documentan las rutas | xUnit | Cada PR y push |
 | Base de datos | `DatabaseTest` | Índices en un MongoDB real (Testcontainers) | xUnit + Docker | Si hay Docker |
 | Mutación | `MutationTest` | Stryker.NET sobre `Modules`, `Common` e `Infrastructure` con umbral de corte 60 % (`stryker-config.json`) | Stryker (`dotnet stryker`) | Workflow `calidad-extendida.yml`: cada lunes y manual antes de cada versión |
