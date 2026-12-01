@@ -15,7 +15,7 @@ Evaluación del docente: **2-dic-2026** (la app se descarga de Google Play). Rev
 
 | Qué | Ruta |
 |---|---|
-| Backend .NET 8 | `G:\PactoGG` (WSL: `/mnt/g/PactoGG`, Git Bash: `/g/PactoGG`) → repo `github.com/equipopatogg/backend` |
+| Backend .NET 10 | `G:\PactoGG` (WSL: `/mnt/g/PactoGG`, Git Bash: `/g/PactoGG`) → repo `github.com/equipopatogg/backend` |
 | App Android | `G:\PactoGGMovil\Movil` |
 | Documentos fuente (verdad del producto) | `C:\Users\david\Downloads\`: `CLARIFICACION.docx` (143 respuestas de reglas), `PactoGG — Descripción del Backend.docx`, `PactoGG — Descripción del Móvil.docx`, `CRUD_y_Endpoints_PactoGG.xlsx` (~90 endpoints con IDs), `Componentes_Backend_y_Movil_PactoGG.xlsx` (BE-xx, MV-xx, NB-xx, LP-xx), `Stack_Tecnologico_PactoGG.xlsx`, `Requerimientos_para_el_desarrollo_del_proyecto_M_vil_v3.pdf` |
 | Guía de API para móvil | `G:\PactoGG\docs\API-movil.md` y contrato `G:\PactoGG\api\openapi.yaml` |

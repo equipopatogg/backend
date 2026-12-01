@@ -1,6 +1,6 @@
 # AGENTS.md — Reglas para agentes de IA en PactoGG
 
-Backend ASP.NET Core **.NET 8** con MongoDB Atlas, Redis, JWT y AWS. Proyecto evaluado el **3 y 4 de noviembre de 2026**. Este archivo es de lectura obligatoria antes de tocar código.
+Backend ASP.NET Core **.NET 10 LTS** con MongoDB Atlas, Redis, JWT y AWS. Proyecto evaluado el **3 y 4 de noviembre de 2026**. Este archivo es de lectura obligatoria antes de tocar código.
 
 ## 1. Orden de lectura
 

@@ -9,7 +9,7 @@
 | Cuatrimestre | Septiembre–diciembre 2026 |
 | Evaluación | 3 y 4 de noviembre de 2026 (segunda unidad) |
 | Entrega final | 2 de diciembre de 2026 |
-| Stack | .NET 8 · ASP.NET Core Web API · MongoDB Atlas M0 · Redis · AWS · Docker · Terraform |
+| Stack | .NET 10 LTS · ASP.NET Core Web API · MongoDB Atlas M0 · Redis · AWS · Docker · Terraform |
 | Repositorio local | `G:\PactoGG` |
 | Product Owner | David |
 | Revisión técnica | Kevin |
@@ -121,7 +121,7 @@
 
 | ID | Decisión | Justificación | Estado |
 |---|---|---|---|
-| F1-D01 | Framework **.NET 8 LTS** | Directriz explícita de esta fase y D-06 permite .NET 8 si el entorno del curso lo exige | Aprobada |
+| F1-D01 | Framework **.NET 8 LTS** → **.NET 10 LTS** (2026-12-01) | .NET 8 perdió soporte el 2026-11-10; .NET 10 es la LTS vigente | Aprobada |
 | F1-D02 | Nombre del proyecto principal `Pactogg.Api` | Coherencia con el nombre del producto y el `AGENTS.md` del equipo | Aprobada |
 | F1-D03 | Solución clásica `Pactogg.sln` | Compatibilidad con .NET 8 SDK; `.slnx` requiere SDK más nuevo | Aprobada |
 | F1-D04 | Proyectos de prueba en la raíz, como el repositorio de referencia | Facilita comandos y comparación con `WebAPIDevSecOpsScalling` | Aprobada |

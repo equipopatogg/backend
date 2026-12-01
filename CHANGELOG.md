@@ -3,6 +3,7 @@
 Versión semántica (mayor.menor.parche). La versión de la API está en `GET /` y en la imagen Docker (etiqueta por SHA/fecha); la ruta pública es `/api/v1`. El detalle de cada versión y sus decisiones está en `Memoria.md` (sección 9).
 
 ## Sin publicar
+- **.NET 10 LTS:** el backend y las 7 suites de prueba pasan de `net8.0` a `net10.0` (.NET 8 perdió soporte el 2026-11-10). Imágenes `sdk:10.0`/`aspnet:10.0` (Ubuntu 24.04), C# 14, JwtBearer y Mvc.Testing 10.0.0, Serilog.AspNetCore 9.0.0. La CI instala también 8.0.x solo para herramientas globales.
 - Pruebas: 123 unitarias y 108 de seguridad (antes 51 y 9), organizadas por riesgo de OWASP API Security Top 10.
 - `docs/seguridad/porcentaje-seguridad.md` (ASVS nivel 2: 92.5 %) y `docs/seguridad/owasp-api-top10.md`.
 - `GET /` en `api/openapi.yaml`; matriz con 97 operaciones; `docs/endpoints.md` apunta al contrato vigente.

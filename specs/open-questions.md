@@ -186,6 +186,8 @@
 
 **Resolución:** **.NET 8 LTS** por directriz explícita del proyecto en esta fase.
 
+**Actualización 2026-12-01:** .NET 8 terminó su soporte el 2026-11-10, así que el backend se migró a **.NET 10 LTS** (soporte hasta noviembre de 2028). Cambiaron `TargetFramework`, `global.json`, el `Dockerfile` (imágenes `sdk:10.0` y `aspnet:10.0`) y la CI.
+
 **Estado:** resuelta (F1-D01). Cualquier cambio requiere enmienda a `constitution.md`.
 
 ---

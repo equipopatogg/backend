@@ -21,7 +21,7 @@ Ejecutar y registrar evidencia local; declarar límites externos sin simular PAS
 
 ## Dependencias
 
-SDK .NET 8, xUnit, FluentAssertions, Testcontainers, Stryker, NBomber, Trivy/NuGet.
+SDK .NET 10, xUnit, FluentAssertions, Testcontainers, Stryker, NBomber, Trivy/NuGet.
 
 ## Pruebas
 

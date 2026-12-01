@@ -22,9 +22,9 @@ if [[ "${SKIP_TESTS:-0}" == "1" ]]; then
   echo "Omitidas (SKIP_TESTS=1)."
 else
   if ! command -v dotnet >/dev/null 2>&1; then
-    echo "Instalando .NET 8 SDK en ~/.dotnet ..."
+    echo "Instalando .NET 10 SDK en ~/.dotnet ..."
     curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
-    bash /tmp/dotnet-install.sh --channel 8.0 --install-dir "$HOME/.dotnet"
+    bash /tmp/dotnet-install.sh --channel 10.0 --install-dir "$HOME/.dotnet"
   fi
   export DOTNET_ROOT="$(dirname "$(readlink -f "$(command -v dotnet)")")"
   export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1

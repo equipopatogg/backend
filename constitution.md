@@ -67,7 +67,7 @@ Toda contradicción DEBE registrarse en `specs/open-questions.md`; el agente NO 
 
 | Capa | Decisión | Versión / nota |
 |---|---|---|
-| Lenguaje / framework | C# + ASP.NET Core Web API | **.NET 8 LTS** por directriz explícita de esta fase (D-06: fallback permitido) |
+| Lenguaje / framework | C# + ASP.NET Core Web API | **.NET 10 LTS** desde el 2026-12-01 (.NET 8 dejó de recibir soporte el 2026-11-10; D-06) |
 | Arquitectura | Monolito modular REST | Un servicio, módulos por carpeta, prefijo `/api/v1` |
 | Base de datos | MongoDB Atlas M0 | Driver oficial `MongoDB.Driver`, `IMongoDatabase` |
 | Caché / tokens revocados | Redis | StackExchange.Redis / `IDistributedCache` |
