@@ -34,6 +34,22 @@ public sealed class AccountService
     private readonly AuthOptions _authOptions;
 
     private readonly Pactogg.Api.Modules.Devices.IDeviceRepository _devices;
+    private readonly IBreachedPasswordChecker _breachedPasswords;
+
+    /// <summary>C05 / ASVS 2.1.7: contraseña filtrada, trivial o con el correo o apodo dentro → 422 PASSWORD_COMPROMISED.</summary>
+    public async Task EnsurePasswordNotCompromisedAsync(string password, IEnumerable<string?> personalWords, CancellationToken cancellationToken)
+    {
+        if (await _breachedPasswords.IsCompromisedAsync(password, personalWords, cancellationToken))
+        {
+            throw ApiException.Unprocessable(
+                ErrorCodes.PasswordCompromised,
+                "Esa contraseña es muy común o apareció en filtraciones. Usa una frase distinta.",
+                new { field = "password" });
+        }
+    }
+
+    private static string? EmailLocalPart(string? email) =>
+        string.IsNullOrEmpty(email) ? null : email.Split('@')[0];
 
     public AccountService(
         IUserRepository users,
@@ -46,8 +62,10 @@ public sealed class AccountService
         ICacheService cache,
         IOptions<EmailOptions> emailOptions,
         IOptions<AuthOptions> authOptions,
-        Pactogg.Api.Modules.Devices.IDeviceRepository devices)
+        Pactogg.Api.Modules.Devices.IDeviceRepository devices,
+        IBreachedPasswordChecker breachedPasswords)
     {
+        _breachedPasswords = breachedPasswords;
         _users = users;
         _refreshTokens = refreshTokens;
         _passwordHasher = passwordHasher;
@@ -144,6 +162,8 @@ public sealed class AccountService
     /// <summary>AUTH-07: cambia la contraseña con el token y revoca todas las sesiones.</summary>
     public async Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken cancellationToken)
     {
+        // Antes de gastar el token: si la contraseña no sirve, el mismo enlace se puede reusar.
+        await EnsurePasswordNotCompromisedAsync(request.NewPassword, [], cancellationToken);
         var userId = await _oneTimeTokens.ConsumeAsync(ResetPurpose, request.Token, cancellationToken)
             ?? throw ApiException.BadRequest(ErrorCodes.InvalidOrExpiredToken, "El enlace no es válido o ya caducó. Pide uno nuevo.");
         var now = DateTime.UtcNow;
@@ -181,6 +201,8 @@ public sealed class AccountService
         {
             throw ApiException.Unprocessable(ErrorCodes.ValidationError, "La contraseña nueva debe ser distinta de la actual.");
         }
+
+        await EnsurePasswordNotCompromisedAsync(request.NewPassword, [EmailLocalPart(user.Email), user.Nickname], cancellationToken);
 
         var now = DateTime.UtcNow;
         await _users.UpdatePasswordAsync(userId, _passwordHasher.Hash(request.NewPassword), now, cancellationToken);

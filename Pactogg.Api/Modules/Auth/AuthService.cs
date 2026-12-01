@@ -83,6 +83,8 @@ public sealed class AuthService
             throw ApiException.Conflict(ErrorCodes.NicknameAlreadyExists, "El apodo ya está en uso.");
         }
 
+        await _account.EnsurePasswordNotCompromisedAsync(request.Password, [email.Split('@')[0], nickname], cancellationToken);
+
         var now = DateTime.UtcNow;
         var user = new User
         {

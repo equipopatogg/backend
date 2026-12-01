@@ -5,6 +5,7 @@
 # propio, privado, cifrado y con vencimiento a 90 días para no salir de la capa gratuita de S3.
 
 resource "aws_s3_bucket" "trail" {
+  #checkov:skip=CKV_AWS_145:El bucket de CloudTrail usa SSE-S3; la llave propia necesitaría permisos para CloudTrail y el trail está apagado por la SCP (RA-02).
   count = var.enable_cloudtrail ? 1 : 0
 
   bucket        = "${local.name_prefix}-trail-${data.aws_caller_identity.current.account_id}"
@@ -153,4 +154,14 @@ resource "aws_cloudtrail" "account" {
   tags = { Name = "${local.name_prefix}-trail" }
 
   depends_on = [aws_s3_bucket_policy.trail]
+}
+
+resource "aws_s3_bucket_logging" "trail" {
+  count = var.enable_cloudtrail ? 1 : 0
+
+  bucket        = aws_s3_bucket.trail[0].id
+  target_bucket = aws_s3_bucket.logs.id
+  target_prefix = "s3-access/trail/"
+
+  depends_on = [aws_s3_bucket_policy.logs]
 }

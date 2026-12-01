@@ -156,9 +156,16 @@ if [ "$ROLE" = "gateway" ]; then
   cat > /opt/pactogg/caddy/Caddyfile <<'CADDY'
 {
 	email ${acme_email}
+	# C32: sin puerto 80; el certificado se obtiene y renueva con TLS-ALPN-01 por el 443.
+	auto_https disable_redirects
 }
 
 ${public_host} {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
 	encode zstd gzip
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"

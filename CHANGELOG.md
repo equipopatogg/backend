@@ -4,6 +4,9 @@ Versión semántica (mayor.menor.parche). La versión de la API está en `GET /`
 
 ## Sin publicar
 - **.NET 10 LTS:** el backend y las 7 suites de prueba pasan de `net8.0` a `net10.0` (.NET 8 perdió soporte el 2026-11-10). Imágenes `sdk:10.0`/`aspnet:10.0` (Ubuntu 24.04), C# 14, JwtBearer y Mvc.Testing 10.0.0, Serilog.AspNetCore 9.0.0. La CI instala también 8.0.x solo para herramientas globales.
+- **Seguridad 97.5 % (DevSecOps C01–C40) y 97.8 % (ASVS):** contraseñas filtradas o triviales → `422 PASSWORD_COMPROMISED` (registro, cambio y restablecimiento; Pwned Passwords por k-anonimato); correo verificado obligatorio en producción; modelo de amenazas STRIDE; Semgrep bloquea WARNING nuevos y DAST con ZAP dentro de la compuerta (`dast-ci`).
+- **Infraestructura (aplicar con `infra → apply`):** llave KMS propia con rotación (S3, SSM, CloudWatch), WAF en CloudFront, VPC Flow Logs y logs de acceso de S3/CloudFront, retención de 12 meses y gateway sin puerto 80 (Caddy con TLS-ALPN-01).
+- Pruebas: 146 unitarias y 114 de seguridad (antes 123 y 108).
 - Pruebas: 123 unitarias y 108 de seguridad (antes 51 y 9), organizadas por riesgo de OWASP API Security Top 10.
 - `docs/seguridad/porcentaje-seguridad.md` (ASVS nivel 2: 92.5 %) y `docs/seguridad/owasp-api-top10.md`.
 - `GET /` en `api/openapi.yaml`; matriz con 97 operaciones; `docs/endpoints.md` apunta al contrato vigente.

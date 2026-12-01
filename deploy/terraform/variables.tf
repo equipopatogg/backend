@@ -153,9 +153,27 @@ variable "create_github_oidc_provider" {
 }
 
 variable "log_retention_days" {
-  description = "Retención de logs de CloudWatch."
+  description = "Retención de logs de CloudWatch (C23 / ASVS 7.x: 12 meses)."
   type        = number
-  default     = 30
+  default     = 365
+}
+
+variable "enable_cmk" {
+  description = "Cifra S3, SSM y CloudWatch Logs con una llave propia de KMS (C21). Cuesta ~1 USD/mes en créditos."
+  type        = bool
+  default     = true
+}
+
+variable "waf_rate_limit" {
+  description = "Peticiones por IP en 5 minutos antes de que el WAF bloquee."
+  type        = number
+  default     = 2000
+}
+
+variable "log_bucket_retention_days" {
+  description = "Días que se guardan los logs de acceso de S3/CloudFront y los VPC Flow Logs (C23 / C36)."
+  type        = number
+  default     = 365
 }
 
 variable "tags" {

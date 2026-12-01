@@ -16,6 +16,14 @@ resource "aws_cloudfront_distribution" "evidence" {
   price_class     = "PriceClass_100"
   is_ipv6_enabled = true
   http_version    = "http2and3"
+  web_acl_id      = aws_wafv2_web_acl.cdn.arn
+
+  # C36: logs estándar de acceso en el bucket de registros.
+  logging_config {
+    bucket          = aws_s3_bucket.logs.bucket_domain_name
+    prefix          = "cloudfront/"
+    include_cookies = false
+  }
 
   origin {
     origin_id                = "evidence-s3"

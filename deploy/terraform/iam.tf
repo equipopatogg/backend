@@ -83,6 +83,20 @@ resource "aws_iam_role_policy" "api_runtime" {
         }
       },
       {
+        # C21: fotos de evidencias cifradas con la llave propia (subir, leer y firmar URLs).
+        Effect = "Allow"
+        Action = [
+          "kms:Decrypt",
+          "kms:GenerateDataKey"
+        ]
+        Resource = "arn:${data.aws_partition.current.partition}:kms:${var.aws_region}:${data.aws_caller_identity.current.account_id}:key/*"
+        Condition = {
+          StringEquals = {
+            "kms:ViaService" = "s3.${var.aws_region}.amazonaws.com"
+          }
+        }
+      },
+      {
         Effect = "Allow"
         Action = [
           "logs:CreateLogStream",

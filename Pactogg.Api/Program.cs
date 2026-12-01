@@ -114,6 +114,8 @@ builder.Services.Configure<RedisOptions>(builder.Configuration.GetSection(RedisO
 builder.Services.PostConfigure<RedisOptions>(options => options.Required |= builder.Environment.IsProduction());
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.SectionName));
+// C33: en producción el correo verificado es obligatorio aunque un parámetro de SSM diga lo contrario.
+builder.Services.PostConfigure<AuthOptions>(options => options.RequireVerifiedEmail |= builder.Environment.IsProduction());
 builder.Services.Configure<EvidenceOptions>(builder.Configuration.GetSection(EvidenceOptions.SectionName));
 builder.Services.Configure<AwsOptions>(builder.Configuration.GetSection(AwsOptions.SectionName));
 builder.Services.Configure<ModerationOptions>(builder.Configuration.GetSection(ModerationOptions.SectionName));
@@ -122,6 +124,7 @@ builder.Services.Configure<ContractLifecycleOptions>(builder.Configuration.GetSe
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.SectionName));
 builder.Services.Configure<FirebaseOptions>(builder.Configuration.GetSection(FirebaseOptions.SectionName));
 builder.Services.Configure<AiOptions>(builder.Configuration.GetSection(AiOptions.SectionName));
+builder.Services.Configure<PasswordPolicyOptions>(builder.Configuration.GetSection(PasswordPolicyOptions.SectionName));
 
 if (builder.Environment.IsProduction()
     && !string.Equals(builder.Configuration["Moderation:Mode"], "Aws", StringComparison.OrdinalIgnoreCase))
@@ -291,6 +294,15 @@ builder.Services.AddSingleton<OneTimeTokenStore>();
 builder.Services.AddSingleton<PushQueue>();
 builder.Services.AddHttpClient<IPushSender, FcmPushSender>(client => client.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddHostedService<PushDispatcher>();
+
+// C05 (ASVS 2.1.7): contraseñas filtradas. Pwned Passwords por k-anonimato; si no responde, solo queda la lista local.
+builder.Services.AddHttpClient<PwnedPasswordsClient>((provider, client) =>
+{
+    client.BaseAddress = new Uri("https://api.pwnedpasswords.com/");
+    client.Timeout = TimeSpan.FromMilliseconds(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<PasswordPolicyOptions>>().Value.PwnedPasswordsTimeoutMs);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("PactoGG-API");
+});
+builder.Services.AddScoped<IBreachedPasswordChecker, BreachedPasswordChecker>();
 
 // CON-08 (spec 005, Q-007): sin Ai:Provider la API responde 503 AI_UNAVAILABLE y la app pide escribir a mano.
 if (string.Equals(builder.Configuration["Ai:Provider"], "OpenAiCompatible", StringComparison.OrdinalIgnoreCase))

@@ -29,6 +29,7 @@ public static class ErrorCodes
     public const string EmailAlreadyVerified = "EMAIL_ALREADY_VERIFIED";
     public const string InvalidOrExpiredToken = "INVALID_OR_EXPIRED_TOKEN";
     public const string PasswordNotSet = "PASSWORD_NOT_SET";
+    public const string PasswordCompromised = "PASSWORD_COMPROMISED";
     public const string NoSharedGroup = "NO_SHARED_GROUP";
     public const string VersionConflict = "VERSION_CONFLICT";
     public const string PushNotConfigured = "PUSH_NOT_CONFIGURED";

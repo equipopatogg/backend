@@ -55,6 +55,7 @@ paths:
       tags: [Auth]
       operationId: register
       summary: Registrar cuenta
+      description: '422 PASSWORD_COMPROMISED si la contraseña es común, aparece en filtraciones (Pwned Passwords, k-anonimato) o contiene el correo o el apodo (C05).'
       security: []
       requestBody:
         required: true
@@ -249,7 +250,9 @@ paths:
       tags: [Auth]
       operationId: resetPassword
       summary: Cambiar la contraseña con el token del correo (AUTH-07)
-      description: Revoca todas las sesiones y marca el correo como verificado.
+      description: >-
+        Revoca todas las sesiones y marca el correo como verificado.
+        422 PASSWORD_COMPROMISED si la contraseña es común o aparece en filtraciones (C05); se valida antes de gastar el token.
       security: []
       requestBody:
         required: true
@@ -435,6 +438,7 @@ paths:
       description: >-
         Revoca todas las sesiones y devuelve una sesión nueva para este dispositivo (guarda los tokens nuevos).
         422 INVALID_CREDENTIALS si la actual no coincide; 409 PASSWORD_NOT_SET en cuentas creadas con Google.
+        422 PASSWORD_COMPROMISED si la nueva es común, aparece en filtraciones o contiene el correo o el apodo.
       security:
         - BearerAuth: []
       requestBody:

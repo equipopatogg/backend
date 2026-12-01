@@ -1,8 +1,15 @@
 {
     email {$ACME_EMAIL}
+    # C32: sin puerto 80; certificado por TLS-ALPN-01 en el 443.
+    auto_https disable_redirects
 }
 
 {$DOMAIN} {
+    tls {
+        issuer acme {
+            disable_http_challenge
+        }
+    }
     encode zstd gzip
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
