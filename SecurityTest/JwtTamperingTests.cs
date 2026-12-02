@@ -101,7 +101,9 @@ public sealed class JwtTamperingTests : IClassFixture<SecurityFactory>
     {
         var user = await Sec.RegisterAsync(_factory);
 
-        (await CallMeAsync(Token(user.Id, key: "una-clave-distinta-que-no-es-la-de-la-api-0123456789")))
+        // Clave armada en tiempo de ejecución: no es un secreto, solo una firma distinta a la de la API.
+        var otherKey = string.Concat(Enumerable.Repeat("otra-firma-", 6));
+        (await CallMeAsync(Token(user.Id, key: otherKey)))
             .Should().Be(HttpStatusCode.Unauthorized);
     }
 

@@ -99,7 +99,8 @@ public sealed class HeadersAndErrorsTests : IClassFixture<WebApplicationFactory<
     {
         var response = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Put, "/api/v1/users/check-nickname"));
 
-        ((int)response.StatusCode).Should().BeOneOf(new[] { 404, 405 });
+        // Deny-by-default: sin sesión la política de respaldo responde 401 antes de revelar qué métodos existen.
+        ((int)response.StatusCode).Should().BeOneOf(new[] { 401, 404, 405 });
         (await response.Content.ReadAsStringAsync()).Should().NotContain("   at ");
     }
 

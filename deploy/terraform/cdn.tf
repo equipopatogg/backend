@@ -10,6 +10,8 @@ resource "aws_cloudfront_origin_access_control" "evidence" {
   signing_protocol                  = "sigv4"
 }
 
+# RA-01 / C31 (riesgo aceptado): sin dominio propio CloudFront solo admite TLSv1 con *.cloudfront.net.
+# nosemgrep: terraform.aws.security.aws-cloudfront-insecure-tls.aws-insecure-cloudfront-distribution-tls-version
 resource "aws_cloudfront_distribution" "evidence" {
   enabled         = true
   comment         = "${local.name_prefix} imagenes"
