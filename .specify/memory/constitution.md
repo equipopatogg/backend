@@ -4,7 +4,7 @@ Versión 3, 2026-11-03. Fase vigente: **corte vertical de evaluación implementa
 
 ## Alcance
 
-Están autorizados el host ASP.NET Core .NET 8, MongoDB Atlas, Redis, JWT, moderación AWS/local, S3, Docker, Terraform, pipeline CI/CD y las pruebas de los siete endpoints de evaluación. No se amplía el stack con ORM, bases relacionales, microservicios, Kubernetes, GraphQL, gRPC, WebSocket, pagos ni video.
+Están autorizados el host ASP.NET Core .NET 10, MongoDB Atlas, Redis, JWT, moderación AWS/local, S3, Docker, Terraform, pipeline CI/CD y las pruebas de los siete endpoints de evaluación. No se amplía el stack con ORM, bases relacionales, microservicios, Kubernetes, GraphQL, gRPC, WebSocket, pagos ni video.
 
 ## Método
 

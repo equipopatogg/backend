@@ -10,12 +10,22 @@ resource "aws_cloudfront_origin_access_control" "evidence" {
   signing_protocol                  = "sigv4"
 }
 
+# RA-01 / C31 (riesgo aceptado): sin dominio propio CloudFront solo admite TLSv1 con *.cloudfront.net.
+# nosemgrep: terraform.aws.security.aws-cloudfront-insecure-tls.aws-insecure-cloudfront-distribution-tls-version
 resource "aws_cloudfront_distribution" "evidence" {
   enabled         = true
   comment         = "${local.name_prefix} imagenes"
   price_class     = "PriceClass_100"
   is_ipv6_enabled = true
   http_version    = "http2and3"
+  web_acl_id      = aws_wafv2_web_acl.cdn.arn
+
+  # C36: logs estándar de acceso en el bucket de registros.
+  logging_config {
+    bucket          = aws_s3_bucket.logs.bucket_domain_name
+    prefix          = "cloudfront/"
+    include_cookies = false
+  }
 
   origin {
     origin_id                = "evidence-s3"

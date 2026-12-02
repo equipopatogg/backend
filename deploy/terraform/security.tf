@@ -1,7 +1,8 @@
-# gateway: Caddy (80/443 públicos) + API + Redis.
+# gateway: Caddy (443 público) + API + Redis.
 # worker:  solo API; recibe tráfico únicamente del gateway.
 # Sin SSH: la administración es por SSM Session Manager.
 
+# La descripción conserva "HTTP/HTTPS" porque cambiarla obliga a recrear el grupo.
 resource "aws_security_group" "gateway" {
   name        = "${local.name_prefix}-gateway"
   description = "Caddy publico (HTTP/HTTPS), API y Redis compartido."
@@ -18,14 +19,7 @@ resource "aws_security_group" "worker" {
   tags = { Name = "${local.name_prefix}-worker" }
 }
 
-resource "aws_vpc_security_group_ingress_rule" "gateway_http" {
-  security_group_id = aws_security_group.gateway.id
-  description       = "HTTP para el reto ACME de Lets Encrypt y redireccion a HTTPS."
-  cidr_ipv4         = "0.0.0.0/0"
-  from_port         = 80
-  to_port           = 80
-  ip_protocol       = "tcp"
-}
+# C32: sin puerto 80. Caddy obtiene y renueva el certificado con el reto TLS-ALPN-01 por el 443.
 
 resource "aws_vpc_security_group_ingress_rule" "gateway_https" {
   security_group_id = aws_security_group.gateway.id

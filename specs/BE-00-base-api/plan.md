@@ -4,7 +4,7 @@
 
 ## Enfoque
 
-Host ASP.NET Core .NET 8 con configuración por capas, DI explícita, middlewares ordenados y adaptadores de infraestructura. La configuración local sensible se carga desde un archivo ignorado.
+Host ASP.NET Core .NET 10 con configuración por capas, DI explícita, middlewares ordenados y adaptadores de infraestructura. La configuración local sensible se carga desde un archivo ignorado.
 
 ## Archivos
 

@@ -6,28 +6,18 @@ framework:
   - terraform
   - dockerfile
 skip-check:
-  # --- KMS con llave propia (CMK): 1 USD/mes por llave. Se usa el cifrado administrado por AWS (gratis).
-  - CKV_AWS_337   # Parámetros SSM SecureString con la llave aws/ssm
-  - CKV_AWS_136   # ECR cifrado con AES256
-  - CKV_AWS_158   # CloudWatch Logs con cifrado por defecto
+  # --- KMS: S3, SSM y CloudWatch Logs ya usan la llave propia (kms.tf, enable_cmk). Quedan fuera:
+  - CKV_AWS_136   # ECR con AES256: pasar a KMS recrea el repositorio y borra las imágenes (RA-04)
   - CKV_AWS_35    # CloudTrail cifrado con CMK: se usa SSE-S3 (gratis) en su bucket privado
-  - CKV_AWS_145   # S3 con SSE-S3
   # --- Servicios de pago o fuera de la capa gratuita
-  - CKV_AWS_68    # WAF en CloudFront (CLARIFICACION: solo si los créditos alcanzan)
-  - CKV2_AWS_47   # Reglas de WAF (depende de lo anterior)
   - CKV_AWS_126   # Monitoreo detallado de EC2 (cobro por métrica)
   - CKV_AWS_135   # EBS optimized no aplica a t3.micro de la capa gratuita
   - CKV_AWS_144   # Replicación entre regiones de S3
   - CKV_AWS_310   # Failover de origen en CloudFront (un solo bucket)
-  - CKV2_AWS_11   # VPC Flow Logs (ingesta en CloudWatch con costo)
   - CKV2_AWS_10   # CloudTrail hacia CloudWatch Logs (ingesta con costo); los registros quedan en S3
   - CKV_AWS_252   # Tema SNS por cada entrega de CloudTrail: no hay consumidor
-  - CKV_AWS_86    # Logs de acceso de CloudFront (bucket extra)
-  - CKV_AWS_18    # Logs de acceso de S3 (bucket extra; CloudTrail registra la administración)
-  - CKV_AWS_338   # Retención de logs de 1 año (se guardan 14 días para no pagar almacenamiento)
   - CKV2_AWS_62   # Notificaciones de eventos S3: no hay consumidores
   # --- Decisiones de arquitectura del documento
-  - CKV_AWS_260   # Puerto 80 abierto en el gateway: Caddy lo necesita para el reto HTTP de Let's Encrypt y redirige a HTTPS
   - CKV2_AWS_42   # Certificado propio en CloudFront: se usa el dominio de CloudFront (sin dominio comprado)
   - CKV_AWS_174   # TLS 1.2 mínimo exige certificado propio; con el certificado por defecto CloudFront fija TLSv1
   - CKV_AWS_374   # Sin restricción geográfica: la app es pública
@@ -35,5 +25,7 @@ skip-check:
   - CKV_AWS_51    # Etiquetas mutables en ECR: el despliegue usa la etiqueta latest además del SHA
   - CKV2_AWS_32   # Falso positivo: cdn.tf sí adjunta Managed-SecurityHeadersPolicy por ID; Checkov solo reconoce
   #                 políticas declaradas como recurso en el mismo Terraform
+  # Cerrados el 2026-12-01 con créditos de AWS: CKV_AWS_337/158/145 (CMK), CKV_AWS_68/CKV2_AWS_47 (WAF),
+  # CKV2_AWS_11/CKV_AWS_86/CKV_AWS_18 (flow logs y logs de acceso), CKV_AWS_338 (retención de 1 año), CKV_AWS_260 (sin puerto 80).
   # Cerrados sin costo (ya no se omiten): CKV2_AWS_61 ciclo de vida en los dos buckets (storage.tf, cloudtrail.tf)
   # y CKV2_AWS_12 grupo por defecto sin reglas (network.tf). Justificación de cada excepción restante: docs/seguridad/riesgos-aceptados.md.

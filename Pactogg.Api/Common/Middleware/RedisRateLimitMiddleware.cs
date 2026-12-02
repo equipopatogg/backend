@@ -40,13 +40,14 @@ public sealed class RedisRateLimitMiddleware
         var count = await _store.IncrementAsync(key, policy.Window, context.RequestAborted);
         if (count > policy.Limit)
         {
-            context.Response.Headers["Retry-After"] = Math.Ceiling(policy.Window.TotalSeconds).ToString("0");
+            // El escritor limpia la respuesta antes de escribir; Retry-After va como parámetro para que no se pierda.
             await ErrorResponseWriter.WriteAsync(
                 context,
                 StatusCodes.Status429TooManyRequests,
                 ErrorCodes.RateLimited,
                 "Demasiadas solicitudes. Intenta más tarde.",
-                cancellationToken: context.RequestAborted);
+                cancellationToken: context.RequestAborted,
+                retryAfterSeconds: (int)Math.Ceiling(policy.Window.TotalSeconds));
             return;
         }
 

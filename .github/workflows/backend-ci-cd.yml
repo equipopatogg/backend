@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  DOTNET_VERSION: "8.0.x"
+  DOTNET_VERSION: "10.0.x"
   DOTNET_NOLOGO: "true"
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
   AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
@@ -41,7 +41,10 @@ jobs:
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          # 8.0.x solo para herramientas globales (Stryker, CycloneDX, Sonar) que aún no traen build de .NET 10.
+          dotnet-version: |
+            ${{ env.DOTNET_VERSION }}
+            8.0.x
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -112,18 +115,30 @@ jobs:
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
 
-      # Reglas de C#, secretos y OWASP. Falla solo con hallazgos de severidad ERROR.
+      # Reglas de C#, secretos y OWASP (C38). Rompe la compuerta con:
+      #   - cualquier hallazgo ERROR, y
+      #   - cualquier hallazgo WARNING nuevo respecto a la rama base (los heredados quedan en el SARIF).
       - name: Semgrep scan
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:${SEMGREP_VERSION} \
-            semgrep scan --config p/csharp --config p/secrets --config p/owasp-top-ten \
-            --exclude IntegrationTest --exclude UnitTest --exclude SecurityTest \
-            --sarif --output semgrep.sarif --metrics off || true
-          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:${SEMGREP_VERSION} \
-            semgrep scan --config p/csharp --config p/secrets --config p/owasp-top-ten \
-            --exclude IntegrationTest --exclude UnitTest --exclude SecurityTest \
-            --severity ERROR --error --metrics off
+          set -euo pipefail
+          SEMGREP=(docker run --rm -v "$PWD:/src" -w /src \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+            semgrep/semgrep:${SEMGREP_VERSION} semgrep scan \
+            --config p/csharp --config p/secrets --config p/owasp-top-ten \
+            --exclude IntegrationTest --exclude UnitTest --exclude SecurityTest --metrics off)
+          "${SEMGREP[@]}" --sarif --output semgrep.sarif || true
+          "${SEMGREP[@]}" --severity ERROR --error
+          if [ -n "${BASE_SHA}" ] && [ "${BASE_SHA}" != "0000000000000000000000000000000000000000" ] \
+            && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            "${SEMGREP[@]}" --severity WARNING --error --baseline-commit "${BASE_SHA}"
+          else
+            echo "::notice::Sin commit base; solo se aplican los hallazgos ERROR."
+          fi
 
       - name: Upload Semgrep SARIF
         if: always() && hashFiles('semgrep.sarif') != ''
@@ -145,7 +160,10 @@ jobs:
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          # 8.0.x solo para herramientas globales (Stryker, CycloneDX, Sonar) que aún no traen build de .NET 10.
+          dotnet-version: |
+            ${{ env.DOTNET_VERSION }}
+            8.0.x
 
       - name: Restore
         run: dotnet restore Pactogg.sln
@@ -265,7 +283,10 @@ jobs:
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+          # 8.0.x solo para herramientas globales (Stryker, CycloneDX, Sonar) que aún no traen build de .NET 10.
+          dotnet-version: |
+            ${{ env.DOTNET_VERSION }}
+            8.0.x
 
       - name: Analyze
         shell: bash
@@ -310,11 +331,83 @@ jobs:
       - name: Validate
         run: terraform validate -no-color
 
+  # DAST previo al despliegue (C38): levanta la imagen recién construida con MongoDB y Redis de prueba y la
+  # escanea con OWASP ZAP guiado por el contrato OpenAPI. Cualquier alerta de riesgo Alto cierra la compuerta.
+  dast-ci:
+    name: dast-zap-ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Build image
+        run: docker build -t pactogg-api:dast .
+
+      - name: Start API
+        run: |
+          set -euo pipefail
+          docker run -d --name api --network host \
+            -e ASPNETCORE_ENVIRONMENT=Staging \
+            -e MongoDb__ConnectionString=mongodb://localhost:27017 \
+            -e MongoDb__DatabaseName=pactogg_dast \
+            -e Redis__ConnectionString=localhost:6379 \
+            -e Jwt__SigningKey="$(openssl rand -hex 32)" \
+            -e Moderation__Mode=Local \
+            -e PasswordPolicy__CheckPwnedPasswords=false \
+            pactogg-api:dast
+          for _ in $(seq 1 40); do
+            if curl -fsS http://localhost:8080/health/ready >/dev/null; then echo "API lista"; exit 0; fi
+            sleep 3
+          done
+          docker logs api
+          exit 1
+
+      - name: ZAP API scan
+        run: |
+          set -euo pipefail
+          mkdir -p zap && cp api/openapi.yaml zap/openapi.yaml && chmod -R 777 zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" "${ZAP_IMAGE}" zap-api-scan.py \
+            -t /zap/wrk/openapi.yaml -f openapi -O http://localhost:8080 \
+            -r zap-report.html -J zap-report.json -I || true
+          python3 - <<'PY'
+          import json, sys
+          report = json.load(open("zap/zap-report.json"))
+          alerts = [a for site in report.get("site", []) for a in site.get("alerts", [])]
+          high = [a for a in alerts if a.get("riskcode") == "3"]
+          for a in alerts:
+              print(f"[{a.get('riskdesc')}] {a.get('name')} ({a.get('count')})")
+          if high:
+              sys.exit("DAST: alertas de riesgo Alto: " + ", ".join(a["name"] for a in high))
+          print(f"DAST sin alertas de riesgo Alto ({len(alerts)} alertas en total).")
+          PY
+
+      - name: Upload ZAP report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: zap-report-ci
+          path: zap/zap-report.*
+          retention-days: 30
+
+      - name: API logs
+        if: failure()
+        run: docker logs api || true
+
   # Compuerta de calidad: un solo check obligatorio para proteger main.
-  # Pasa solo si pruebas, CodeQL, Semgrep, SonarCloud, dependencias/SBOM, Gitleaks, Checkov y Terraform pasaron.
+  # Pasa solo si pruebas, CodeQL, Semgrep, SonarCloud, dependencias/SBOM, Gitleaks, Checkov, Terraform y DAST pasaron.
   quality-gate:
     name: quality-gate
-    needs: [build-test, sast, semgrep, sca, secrets, iac, sonarcloud, terraform]
+    needs: [build-test, sast, semgrep, sca, secrets, iac, sonarcloud, terraform, dast-ci]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

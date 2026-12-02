@@ -1,0 +1,3 @@
+# Falsos positivos revisados (no son secretos reales). Formato: huella que imprime gitleaks.
+# Clave inventada en una prueba de seguridad: demuestra que un JWT firmado con OTRA clave se rechaza (2026-12-01).
+3ded8acfd4536a72882499c4fbf492f431907232:SecurityTest/JwtTamperingTests.cs:generic-api-key:104

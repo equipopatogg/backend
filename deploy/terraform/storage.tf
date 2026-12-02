@@ -75,13 +75,16 @@ resource "aws_s3_bucket_lifecycle_configuration" "evidence" {
   depends_on = [aws_s3_bucket_versioning.evidence]
 }
 
+# C21: con enable_cmk las fotos nuevas se cifran con la llave propia; las anteriores siguen con SSE-S3 hasta que venzan.
 resource "aws_s3_bucket_server_side_encryption_configuration" "evidence" {
   bucket = aws_s3_bucket.evidence.id
 
   rule {
     apply_server_side_encryption_by_default {
-      sse_algorithm = "AES256"
+      sse_algorithm     = var.enable_cmk ? "aws:kms" : "AES256"
+      kms_master_key_id = var.enable_cmk ? aws_kms_key.main[0].arn : null
     }
+    bucket_key_enabled = var.enable_cmk
   }
 }
 
@@ -156,6 +159,9 @@ resource "aws_ecr_lifecycle_policy" "api" {
 resource "aws_cloudwatch_log_group" "api" {
   name              = "/aws/ec2/${local.name_prefix}/api"
   retention_in_days = var.log_retention_days
+  kms_key_id        = var.enable_cmk ? aws_kms_key.main[0].arn : null
 
   tags = { Name = "${local.name_prefix}-api-logs" }
+
+  depends_on = [aws_kms_key.main]
 }

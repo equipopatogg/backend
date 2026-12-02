@@ -35,7 +35,7 @@
 
 | ID | Método y ruta | Auth | Cuerpo mínimo | Respuesta |
 |---|---|---|---|---|
-| USR-01 | `POST /api/v1/auth/register` | No | `email`, `password` (12–128), `nickname` (`^[A-Za-z0-9_.-]{3,24}$`), `accept_privacy: true`, `privacy_version: "2026-10-01"`, `device_id?` | `201` sesión |
+| USR-01 | `POST /api/v1/auth/register` | No | `email`, `password` (12–128), `nickname` (`^[A-Za-z0-9_.-]{3,24}$`), `accept_privacy: true`, `privacy_version: "2026-10-01"`, `device_id?` | `201` sesión; `422 PASSWORD_COMPROMISED` si la contraseña es común, filtrada o contiene el correo o el apodo |
 | AUTH-01 | `POST /api/v1/auth/login` | No | `email`, `password`, `device_id?` | `200` sesión; `401 INVALID_CREDENTIALS`; `429` tras 5 fallos |
 | AUTH-02 | `POST /api/v1/auth/google` | No | `id_token` (de Google Sign-In / Credential Manager con el **Client ID web** del backend); la primera vez además `nickname`, `accept_privacy: true`, `privacy_version` | `200` sesión (ya existía) o `201` (creada); `422 NICKNAME_REQUIRED` → muestra la pantalla de apodo y reintenta; `401 INVALID_GOOGLE_TOKEN`; `503` si el backend no tiene Client ID |
 | AUTH-03 | `POST /api/v1/auth/refresh` | No | `refresh_token`, `device_id?` | `200` sesión nueva |
@@ -74,8 +74,8 @@
 | AUTH-05 | `POST /api/v1/auth/verify-email` | No | `token` (del deep link `pactogg://auth/verify-email?token=...` o del código del correo) | `200 { email_verified: true }`; `400 INVALID_OR_EXPIRED_TOKEN` |
 | AUTH-05 | `POST /api/v1/auth/verify-email/resend` | Sí | — | `202`; `409 EMAIL_ALREADY_VERIFIED`; `429` (3 por hora) |
 | AUTH-06 | `POST /api/v1/auth/forgot-password` | No | `email` | **Siempre** `202` (no revela si la cuenta existe) |
-| AUTH-07 | `POST /api/v1/auth/reset-password` | No | `token` (deep link `pactogg://auth/reset-password?token=...`), `new_password` (12–128) | `200`; cierra todas las sesiones → manda a iniciar sesión; `400 INVALID_OR_EXPIRED_TOKEN` |
-| — | `POST /api/v1/users/me/password` | Sí | `current_password`, `new_password`, `device_id?` | `200` **sesión nueva** (guarda los tokens nuevos); `422 INVALID_CREDENTIALS`; `409 PASSWORD_NOT_SET` (cuenta de Google) |
+| AUTH-07 | `POST /api/v1/auth/reset-password` | No | `token` (deep link `pactogg://auth/reset-password?token=...`), `new_password` (12–128) | `200`; cierra todas las sesiones → manda a iniciar sesión; `400 INVALID_OR_EXPIRED_TOKEN`; `422 PASSWORD_COMPROMISED` |
+| — | `POST /api/v1/users/me/password` | Sí | `current_password`, `new_password`, `device_id?` | `200` **sesión nueva** (guarda los tokens nuevos); `422 INVALID_CREDENTIALS`; `422 PASSWORD_COMPROMISED`; `409 PASSWORD_NOT_SET` (cuenta de Google) |
 | USR-05 | `GET /api/v1/users/{id}` | Sí | — | `200` apodo, avatar, `stats` con `word_index` (sin correo); `403 NO_SHARED_GROUP`; `404` |
 | USR-07 | `POST /api/v1/users/me/consent` | Sí | `version` | `200 { version, accepted_at }`; `400` si no es la vigente |
 | CON-04 | `PATCH /api/v1/contracts/{id}` | Sí (retador) | `version` (obligatoria), `game?`, `condition?`, `reward?`, `deadline?`, `bond_required?` | `200` reto con `version + 1`; `403 NOT_CONTRACT_OWNER`; `409` si ya lo aceptaron o la versión cambió |

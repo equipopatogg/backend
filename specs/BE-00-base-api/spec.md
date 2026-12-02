@@ -6,7 +6,7 @@
 
 ## 1. Contexto y objetivo
 
-Host ASP.NET Core .NET 8 con composición explícita, configuración por entorno, middlewares de seguridad, MongoDB Atlas, Redis, JWT, moderación y almacenamiento. Esta base sostiene los siete endpoints de evaluación sin convertirse en un segundo contrato.
+Host ASP.NET Core .NET 10 con composición explícita, configuración por entorno, middlewares de seguridad, MongoDB Atlas, Redis, JWT, moderación y almacenamiento. Esta base sostiene los siete endpoints de evaluación sin convertirse en un segundo contrato.
 
 ## 2. Requisitos funcionales
 
@@ -32,7 +32,7 @@ HTTPS en despliegue, HSTS en Production, cabeceras de seguridad, rate limit sobr
 | `Pactogg.Api/Infrastructure/Redis/` | Caché, revocación, intentos y rate limit |
 | `Pactogg.Api/Infrastructure/Security/` | Argon2id y JWT |
 
-- **BE00-D1:** .NET 8 LTS por directriz del proyecto.
+- **BE00-D1:** .NET 10 LTS (migrado desde .NET 8 el 2026-12-01, fin de soporte de .NET 8 el 2026-11-10).
 - **BE00-D2:** Minimal APIs y controladores delgados; servicios de aplicación en módulos.
 - **BE00-D3:** Configuración local opcional `appsettings.{Environment}.local.json`; no se versiona.
 - **BE00-D4:** Swagger restringido a Development/Testing.
