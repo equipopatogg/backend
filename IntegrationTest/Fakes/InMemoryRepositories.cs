@@ -537,7 +537,7 @@ public sealed class InMemoryContractRepository : IContractRepository
     public Task<(IReadOnlyList<Contract> Items, bool HasMore)> ListShameAsync(ObjectId groupId, int limit, ObjectId? cursor, CancellationToken cancellationToken)
     {
         var items = _contracts.Values
-            .Where(x => x.GroupId == groupId && (x.Status == "cheating" || x.Status == "expired"))
+            .Where(x => x.GroupId == groupId && x.DeletedAt == null && (x.Status == "cheating" || x.Status == "expired"))
             .Where(x => !cursor.HasValue || x.Id < cursor.Value)
             .OrderByDescending(x => x.Id)
             .Take(limit + 1)
@@ -548,7 +548,7 @@ public sealed class InMemoryContractRepository : IContractRepository
     public Task<(IReadOnlyList<Contract> Items, bool HasMore)> ListFulfilledAsync(ObjectId groupId, int limit, ObjectId? cursor, CancellationToken cancellationToken)
     {
         var items = _contracts.Values
-            .Where(x => x.GroupId == groupId && x.Status == "fulfilled")
+            .Where(x => x.GroupId == groupId && x.DeletedAt == null && x.Status == "fulfilled")
             .Where(x => !cursor.HasValue || x.Id < cursor.Value)
             .OrderByDescending(x => x.Id)
             .Take(limit + 1)
@@ -852,7 +852,7 @@ public sealed class InMemoryContractRepository : IContractRepository
         ObjectId? cursor,
         CancellationToken cancellationToken)
     {
-        var query = _contracts.Values.Where(x => x.GroupId == groupId);
+        var query = _contracts.Values.Where(x => x.GroupId == groupId && x.DeletedAt == null);
         if (!string.IsNullOrWhiteSpace(filter.Status))
         {
             query = query.Where(x => x.Status == filter.Status);
@@ -958,7 +958,15 @@ public sealed class InMemoryContractRepository : IContractRepository
     }
 
     public Task<Contract?> GetByIdAsync(ObjectId id, CancellationToken cancellationToken) =>
-        Task.FromResult(_contracts.GetValueOrDefault(id));
+        Task.FromResult(_contracts.GetValueOrDefault(id) is { DeletedAt: null } found ? found : null);
+
+    public Task<Contract?> TryDeleteFinishedAsync(ObjectId id, ObjectId deletedBy, DateTime now, CancellationToken cancellationToken) =>
+        Mutate(id, x => x.DeletedAt == null && Pactogg.Api.Modules.Contracts.ContractRules.FinalStatuses.Contains(x.Status), x =>
+        {
+            x.DeletedAt = now;
+            x.DeletedBy = deletedBy;
+            x.UpdatedAt = now;
+        });
 
     public Task<Contract?> TryAttachEvidenceAsync(
         ObjectId id,

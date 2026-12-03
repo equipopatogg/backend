@@ -9,6 +9,9 @@ public static partial class ContractRules
     private static partial Regex MoneyPattern();
 
     /// <summary>Spec 005-R10: la recompensa del borrador no puede traer dinero (mismo criterio que CON-01).</summary>
+    /// <summary>Estados en los que el reto ya terminó y sus puntos quedaron liquidados (CON-10).</summary>
+    public static readonly string[] FinalStatuses = ["fulfilled", "cheating", "expired", "cancelled"];
+
     public static bool ContainsMoney(string value) => MoneyPattern().IsMatch(value);
 
     public static string NormalizeReward(string reward)

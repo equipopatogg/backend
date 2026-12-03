@@ -112,4 +112,13 @@ public sealed class Contract
 
     [BsonElement("updated_at")]
     public DateTime UpdatedAt { get; set; }
+
+    /// <summary>CON-10: un administrador quitó el reto terminado del historial del grupo. Puntos y rachas se conservan.</summary>
+    [BsonElement("deleted_at")]
+    [BsonIgnoreIfNull]
+    public DateTime? DeletedAt { get; set; }
+
+    [BsonElement("deleted_by")]
+    [BsonIgnoreIfNull]
+    public ObjectId? DeletedBy { get; set; }
 }
