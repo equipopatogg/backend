@@ -256,9 +256,42 @@ public sealed class Spec010MatchTests : IClassFixture<PactoggWebFactory>
         (await Api.Data(await foreign.Client.GetAsync("/api/v1/notifications"))).EnumerateArray()
             .Should().NotContain(x => x.GetProperty("type").GetString() == "tournament_invite");
 
-        await JoinAsync(shared.Client, created.GetProperty("code").GetString()!, shared.GroupId);
+        var both = await JoinAsync(shared.Client, created.GetProperty("code").GetString()!, shared.GroupId);
+        both.StatusCode.Should().Be(HttpStatusCode.Conflict, "010-R5b: el organizador está en los dos grupos y ya juega con el suyo");
+        (await Api.Code(both)).Should().Be("PLAYER_IN_OTHER_GROUP");
+        (await JoinAsync(shared.Client, created.GetProperty("code").GetString()!, shared.GroupId, shared.UserId)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await o.Client.PostAsync($"/api/v1/tournaments/{tid}/start", null)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await o.Client.PostAsJsonAsync($"/api/v1/tournaments/{tid}/invite", Groups(shared.GroupId))).StatusCode.Should().Be(HttpStatusCode.Conflict);
+    }
+
+    // ---------------------------------------------------------------- 010-R5b (solo juega el equipo)
+
+    [Fact]
+    public async Task R5b_OnlyTheTeamPlays_OrganizerOutsideHisTeamCanReferee()
+    {
+        var a = await AdminGroupAsync("Árbitro");
+        var (mate, mateUser) = await Api.RegisterAsync(_factory);
+        await Api.JoinAsync(mate, a.InviteCode);
+        var b = await AdminGroupAsync("Retador");
+        var body = Body(0);
+        body["players"] = new[] { mateUser.Id };
+        var created = await a.Client.PostAsJsonAsync($"/api/v1/groups/{a.GroupId}/tournaments", body);
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var data = await Api.Data(created);
+        var mine = data.GetProperty("groups").EnumerateArray().Single(x => x.GetProperty("group_id").GetString() == a.GroupId);
+        mine.GetProperty("player_count").GetInt32().Should().Be(1);
+        mine.GetProperty("playing").GetBoolean().Should().BeFalse("el organizador eligió no jugar");
+        var id = data.GetProperty("id").GetString()!;
+        (await JoinAsync(b.Client, data.GetProperty("code").GetString()!, b.GroupId)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await a.Client.PostAsync($"/api/v1/tournaments/{id}/start", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var final = _factory.Matches.ForTournament(ObjectId.Parse(id)).Single();
+
+        var notInTeam = await ReportAsync(a.Client, final.Id, 3, 1);
+        notInTeam.StatusCode.Should().Be(HttpStatusCode.Forbidden, "es miembro del grupo pero no está en su equipo");
+        (await Api.Code(notInTeam)).Should().Be("NOT_MATCH_PLAYER");
+
+        var resolved = await a.Client.PostAsJsonAsync($"/api/v1/matches/{final.Id}/resolve", Winner(b.GroupId));
+        resolved.StatusCode.Should().Be(HttpStatusCode.OK, "fuera de los dos equipos, el organizador sí puede arbitrar");
     }
 
     // ---------------------------------------------------------------- apoyo
@@ -320,11 +353,17 @@ public sealed class Spec010MatchTests : IClassFixture<PactoggWebFactory>
         return await client.PostAsync($"/api/v1/matches/{matchId}/report", form);
     }
 
-    private static async Task<HttpResponseMessage> JoinAsync(HttpClient client, string code, string groupId)
+    private static async Task<HttpResponseMessage> JoinAsync(HttpClient client, string code, string groupId, params string[] players)
     {
+        var body = new Dictionary<string, object?> { ["group_id"] = groupId, ["code"] = code };
+        if (players.Length > 0)
+        {
+            body["players"] = players;
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/tournaments/{code}/join")
         {
-            Content = JsonContent.Create(new Dictionary<string, object?> { ["group_id"] = groupId, ["code"] = code })
+            Content = JsonContent.Create(body)
         };
         return await client.SendAsync(request);
     }

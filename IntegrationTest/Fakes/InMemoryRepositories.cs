@@ -1187,12 +1187,14 @@ public sealed class InMemoryTournamentRepository : ITournamentRepository
         }
     }
 
-    public Task<TournamentWriteResult> JoinAsync(ObjectId id, int expectedMaxGroups, int amount, ObjectId groupId, ObjectId payerId, DateTime now, CancellationToken cancellationToken)
+    public Task<TournamentWriteResult> JoinAsync(ObjectId id, int expectedMaxGroups, TournamentEntry entry, DateTime now, CancellationToken cancellationToken)
     {
+        var (amount, groupId, payerId) = (entry.Amount, entry.GroupId, entry.PaidBy);
         lock (_tournaments)
         {
             if (!_tournaments.TryGetValue(id, out var t) || t.Status != "open" || t.MaxGroups != expectedMaxGroups || t.EntryPoints != amount
-                || t.Participants.Contains(groupId) || t.Participants.Count >= expectedMaxGroups)
+                || t.Participants.Contains(groupId) || t.Participants.Count >= expectedMaxGroups
+                || t.Entries.Any(e => e.Status == "active" && e.Players.Intersect(entry.Players).Any()))
             {
                 return Task.FromResult(new TournamentWriteResult(TournamentWriteOutcome.StateChanged, null));
             }
@@ -1203,7 +1205,7 @@ public sealed class InMemoryTournamentRepository : ITournamentRepository
             }
 
             t.Participants.Add(groupId);
-            t.Entries.Add(new TournamentEntry { GroupId = groupId, PaidBy = payerId, Amount = amount, Status = "active", JoinedAt = now });
+            t.Entries.Add(new TournamentEntry { GroupId = groupId, PaidBy = payerId, Amount = amount, Status = "active", JoinedAt = now, Players = entry.Players.ToList() });
             t.PrizePool += amount;
             t.UpdatedAt = now;
             return Task.FromResult(new TournamentWriteResult(TournamentWriteOutcome.Ok, Clone(t)));
@@ -1372,9 +1374,9 @@ public sealed class InMemoryTournamentRepository : ITournamentRepository
 
     private static Tournament Clone(Tournament t) => new()
     {
-        Id = t.Id, GroupId = t.GroupId, OrganizerId = t.OrganizerId, Code = t.Code, MaxGroups = t.MaxGroups, Game = t.Game, Format = t.Format,
+        Id = t.Id, GroupId = t.GroupId, OrganizerId = t.OrganizerId, Code = t.Code, MaxGroups = t.MaxGroups, TeamSize = t.TeamSize, Game = t.Game, Format = t.Format,
         EntryPoints = t.EntryPoints, PrizePool = t.PrizePool, ScheduledAt = t.ScheduledAt, Participants = [.. t.Participants],
-        Entries = t.Entries.Select(e => new TournamentEntry { GroupId = e.GroupId, PaidBy = e.PaidBy, Amount = e.Amount, Status = e.Status, JoinedAt = e.JoinedAt }).ToList(),
+        Entries = t.Entries.Select(e => new TournamentEntry { GroupId = e.GroupId, PaidBy = e.PaidBy, Amount = e.Amount, Status = e.Status, JoinedAt = e.JoinedAt, Players = [.. e.Players] }).ToList(),
         Status = t.Status, WinnerGroupId = t.WinnerGroupId, StartedAt = t.StartedAt, FinishedAt = t.FinishedAt, CancelledAt = t.CancelledAt,
         CancelReason = t.CancelReason, CreatedAt = t.CreatedAt, UpdatedAt = t.UpdatedAt
     };

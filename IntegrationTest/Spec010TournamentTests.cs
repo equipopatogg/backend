@@ -221,7 +221,7 @@ public sealed class Spec010TournamentTests : IClassFixture<PactoggWebFactory>
         var groups = forMember.GetProperty("groups").EnumerateArray().ToList();
         groups.Should().HaveCount(2);
         groups.Single(x => x.GetProperty("is_organizer").GetBoolean()).GetProperty("group_id").GetString().Should().Be(a.GroupId);
-        groups[0].EnumerateObject().Select(x => x.Name).Should().BeEquivalentTo(["group_id", "name", "member_count", "is_organizer"]);
+        groups[0].EnumerateObject().Select(x => x.Name).Should().BeEquivalentTo(["group_id", "name", "member_count", "is_organizer", "player_count", "playing"]);
 
         (await Api.Data(await b.Client.GetAsync($"/api/v1/tournaments/{id}"))).GetProperty("code").GetString().Should().Be(code);
 
@@ -263,6 +263,89 @@ public sealed class Spec010TournamentTests : IClassFixture<PactoggWebFactory>
         notifications.EnumerateArray().Should().Contain(x => x.GetProperty("type").GetString() == "tournament_cancelled");
     }
 
+    // ---------------------------------------------------------------- TOR-06, TOR-07 y 010-R5b (una persona, un equipo)
+
+    [Fact]
+    public async Task R5b_OnePersonPlaysForOneTeam_SecondGroupNeedsATeamWithoutHim_LeaveRefunds_RejoinCharges()
+    {
+        var a = await AdminGroupAsync("Primero");
+        var second = await Api.Data(await a.Client.PostAsJsonAsync("/api/v1/groups", Api.Group("Segundo")));
+        var secondId = second.GetProperty("id").GetString()!;
+        var (friend, friendUser) = await Api.RegisterAsync(_factory);
+        await Api.JoinAsync(friend, second.GetProperty("invite_code").GetString()!);
+        var (id, code) = await CreateAsync(a, entry: 30, size: 4);
+
+        var sameTeam = await JoinAsync(a.Client, code, secondId, null, null);
+        sameTeam.StatusCode.Should().Be(HttpStatusCode.Conflict, "sin lista juegan todos y el administrador ya juega con el primer grupo");
+        (await Api.Code(sameTeam)).Should().Be("PLAYER_IN_OTHER_GROUP");
+        Balance(secondId, a.UserId).Should().Be(100, "un 409 no cobra nada");
+
+        var outsider = await JoinAsync(a.Client, code, secondId, null, null, ObjectId.GenerateNewId().ToString());
+        outsider.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, "el equipo solo lleva miembros activos del grupo");
+
+        var join = await JoinAsync(a.Client, code, secondId, null, null, friendUser.Id);
+        join.StatusCode.Should().Be(HttpStatusCode.OK, "con un equipo sin él, el mismo administrador sí inscribe a su otro grupo");
+        var joined = await Api.Data(join);
+        joined.GetProperty("prize_pool").GetInt32().Should().Be(60);
+        var secondView = joined.GetProperty("groups").EnumerateArray().Single(x => x.GetProperty("group_id").GetString() == secondId);
+        secondView.GetProperty("player_count").GetInt32().Should().Be(1);
+        secondView.GetProperty("playing").GetBoolean().Should().BeFalse("el administrador no juega por el segundo grupo");
+        Balance(a.GroupId, a.UserId).Should().Be(70);
+        Balance(secondId, a.UserId).Should().Be(70, "paga quien inscribe, del saldo de ese grupo");
+
+        (await a.Client.DeleteAsync($"/api/v1/tournaments/{id}/join?group_id={secondId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Balance(secondId, a.UserId).Should().Be(100, "salir devuelve la inscripción");
+        _factory.Tournaments.Get(ObjectId.Parse(id)).PrizePool.Should().Be(30);
+
+        (await JoinAsync(a.Client, code, secondId, null, null, friendUser.Id)).StatusCode.Should().Be(HttpStatusCode.OK, "puede volver a inscribirse mientras esté abierto");
+        Balance(secondId, a.UserId).Should().Be(70);
+        _factory.Ledger.Entries.Where(x => x.RefId == ObjectId.Parse(id)).Sum(x => x.Amount).Should().Be(-60);
+    }
+
+    [Fact]
+    public async Task R5b_OneVersusOne_TeamSizeOneNeedsExactlyOnePlayer()
+    {
+        var a = await AdminGroupAsync("Kombat A");
+        var b = await AdminGroupAsync("Kombat B");
+        var body = Body(entry: 0, size: 4);
+        body["team_size"] = 1;
+        (await a.Client.PostAsJsonAsync($"/api/v1/groups/{a.GroupId}/tournaments", body)).StatusCode
+            .Should().Be(HttpStatusCode.UnprocessableEntity, "con team_size hay que elegir a los jugadores");
+        body["players"] = new[] { a.UserId };
+        var created = await a.Client.PostAsJsonAsync($"/api/v1/groups/{a.GroupId}/tournaments", body);
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var data = await Api.Data(created);
+        data.GetProperty("team_size").GetInt32().Should().Be(1);
+        var code = data.GetProperty("code").GetString()!;
+
+        (await JoinAsync(b.Client, code, b.GroupId, null, null)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await JoinAsync(b.Client, code, b.GroupId, null, null, b.UserId, a.UserId)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        var joined = await JoinAsync(b.Client, code, b.GroupId, null, null, b.UserId);
+        joined.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Api.Data(joined)).GetProperty("groups").EnumerateArray().Should().OnlyContain(x => x.GetProperty("player_count").GetInt32() == 1);
+    }
+
+    // ---------------------------------------------------------------- 010-R16 con el torneo abierto
+
+    [Fact]
+    public async Task R16_GroupDeletedWhileOpen_ParticipantLeavesWithRefund_OrganizerGroupCancels()
+    {
+        var a = await AdminGroupAsync("Organiza abierto");
+        var b = await AdminGroupAsync("Se borra abierto");
+        var (id, code) = await CreateAsync(a, entry: 20, size: 4);
+        (await JoinAsync(b.Client, code, b.GroupId, null, null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await b.Client.DeleteAsync($"/api/v1/groups/{b.GroupId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var t = _factory.Tournaments.Get(ObjectId.Parse(id));
+        t.Status.Should().Be("open");
+        t.Participants.Should().Equal(ObjectId.Parse(a.GroupId));
+        t.PrizePool.Should().Be(20);
+
+        (await a.Client.DeleteAsync($"/api/v1/groups/{a.GroupId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        _factory.Tournaments.Get(ObjectId.Parse(id)).Status.Should().Be("cancelled", "sin grupo organizador el torneo no puede seguir abierto");
+        _factory.Ledger.Entries.Where(x => x.RefId == ObjectId.Parse(id)).Sum(x => x.Amount).Should().Be(0);
+    }
+
     // ---------------------------------------------------------------- apoyo
 
     private sealed record AdminGroup(HttpClient Client, string UserId, string GroupId, string InviteCode);
@@ -291,11 +374,17 @@ public sealed class Spec010TournamentTests : IClassFixture<PactoggWebFactory>
         ["scheduled_at"] = DateTimeOffset.UtcNow.AddDays(days).ToString("O")
     };
 
-    private static async Task<HttpResponseMessage> JoinAsync(HttpClient client, string idOrCode, string groupId, string? code, string? key)
+    private static async Task<HttpResponseMessage> JoinAsync(HttpClient client, string idOrCode, string groupId, string? code, string? key, params string[] players)
     {
+        var body = new Dictionary<string, object?> { ["group_id"] = groupId, ["code"] = code };
+        if (players.Length > 0)
+        {
+            body["players"] = players;
+        }
+
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/tournaments/{idOrCode}/join")
         {
-            Content = JsonContent.Create(new Dictionary<string, object?> { ["group_id"] = groupId, ["code"] = code })
+            Content = JsonContent.Create(body)
         };
         if (key is not null)
         {

@@ -40,7 +40,7 @@ public interface ITournamentRepository
     Task<TournamentWriteResult> CreateAsync(Tournament tournament, DateTime now, CancellationToken cancellationToken);
 
     /// <summary>TOR-06 en una transacción: agrega el grupo, suma a la bolsa y cobra a quien inscribe.</summary>
-    Task<TournamentWriteResult> JoinAsync(ObjectId id, int expectedMaxGroups, int amount, ObjectId groupId, ObjectId payerId, DateTime now, CancellationToken cancellationToken);
+    Task<TournamentWriteResult> JoinAsync(ObjectId id, int expectedMaxGroups, TournamentEntry entry, DateTime now, CancellationToken cancellationToken);
 
     /// <summary>TOR-07 en una transacción: saca al grupo (no al organizador) y devuelve la inscripción.</summary>
     Task<Tournament?> LeaveAsync(ObjectId id, ObjectId groupId, DateTime now, CancellationToken cancellationToken);

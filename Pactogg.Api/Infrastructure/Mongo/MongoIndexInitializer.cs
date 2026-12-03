@@ -82,14 +82,22 @@ public sealed class MongoIndexInitializer : BackgroundService
                 new CreateIndexOptions { Name = "ix_group_members_group_points" })
         ], cancellationToken);
 
+        await DropLegacyLedgerIndexAsync(cancellationToken);
         await _context.PointsLedger.Indexes.CreateManyAsync(
         [
+            // Solo los contratos llevan un movimiento por tipo y persona. En torneos la misma persona puede pagar por dos
+            // de sus grupos, salir y volver a entrar o recibir la devolución; la transacción del torneo evita el doble cobro.
             new CreateIndexModel<Modules.Points.Domain.PointsLedgerEntry>(
                 Builders<Modules.Points.Domain.PointsLedgerEntry>.IndexKeys
                     .Ascending(x => x.RefId)
                     .Ascending(x => x.Type)
                     .Ascending(x => x.UserId),
-                new CreateIndexOptions { Unique = true, Name = "ux_points_ledger_ref_type_user" }),
+                new CreateIndexOptions<Modules.Points.Domain.PointsLedgerEntry>
+                {
+                    Unique = true,
+                    Name = "ux_points_ledger_contract_ref_type_user",
+                    PartialFilterExpression = Builders<Modules.Points.Domain.PointsLedgerEntry>.Filter.Eq(x => x.RefType, "contract")
+                }),
             new CreateIndexModel<Modules.Points.Domain.PointsLedgerEntry>(
                 Builders<Modules.Points.Domain.PointsLedgerEntry>.IndexKeys
                     .Ascending(x => x.GroupId)
@@ -279,5 +287,28 @@ public sealed class MongoIndexInitializer : BackgroundService
                     PartialFilterExpression = Builders<Modules.Notifications.Domain.Notification>.Filter.Type(x => x.DedupeKey, BsonType.String)
                 })
         ], cancellationToken);
+    }
+
+    /// <summary>
+    /// El índice único anterior abarcaba también los torneos y rompía la devolución de la inscripción y la inscripción
+    /// de un segundo grupo del mismo administrador (E11000). Se borra una vez; otra instancia pudo haberlo borrado ya.
+    /// </summary>
+    private async Task DropLegacyLedgerIndexAsync(CancellationToken cancellationToken)
+    {
+        const string legacy = "ux_points_ledger_ref_type_user";
+        var indexes = await (await _context.PointsLedger.Indexes.ListAsync(cancellationToken)).ToListAsync(cancellationToken);
+        if (!indexes.Any(x => x.TryGetValue("name", out var name) && name.IsString && name.AsString == legacy))
+        {
+            return;
+        }
+
+        try
+        {
+            await _context.PointsLedger.Indexes.DropOneAsync(legacy, cancellationToken);
+        }
+        catch (MongoCommandException ex) when (ex.Code == 27)
+        {
+            // IndexNotFound: la otra instancia lo borró primero.
+        }
     }
 }

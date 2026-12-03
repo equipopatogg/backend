@@ -19,6 +19,14 @@ public sealed class CreateTournamentRequest
 
     [Required]
     public DateTime? ScheduledAt { get; set; }
+
+    /// <summary>010-R5b: personas por equipo, de 1 (uno contra uno, p. ej. Mortal Kombat) a 20. Sin valor, el equipo es libre.</summary>
+    [Range(1, 20)]
+    public int? TeamSize { get; set; }
+
+    /// <summary>010-R5b: user_id de quienes juegan por el grupo organizador. Sin lista, juegan todos los miembros.</summary>
+    [MaxLength(50)]
+    public List<string>? Players { get; set; }
 }
 
 /// <summary>TOR-04 (010-R3): todos los campos son opcionales; la inscripción no se cambia.</summary>
@@ -41,6 +49,10 @@ public sealed class JoinTournamentRequest
     /// <summary>Obligatorio si la ruta lleva el id del torneo; si la ruta ya es el código, se puede omitir.</summary>
     [StringLength(6, MinimumLength = 6)]
     public string? Code { get; set; }
+
+    /// <summary>010-R5b: user_id de quienes juegan por el grupo. Sin lista, juegan todos los miembros activos.</summary>
+    [MaxLength(50)]
+    public List<string>? Players { get; set; }
 }
 
 public sealed class MatchResponse
@@ -82,6 +94,12 @@ public sealed class TournamentGroupResponse
     public string Name { get; init; } = string.Empty;
     public int MemberCount { get; init; }
     public bool IsOrganizer { get; init; }
+
+    /// <summary>Cuántas personas juegan por el grupo (010-R5b); sin datos personales.</summary>
+    public int PlayerCount { get; init; }
+
+    /// <summary>true si quien consulta juega por este grupo en el torneo.</summary>
+    public bool Playing { get; init; }
 }
 
 public sealed class TournamentResponse
@@ -92,6 +110,7 @@ public sealed class TournamentResponse
     public string Game { get; init; } = string.Empty;
     public string Format { get; init; } = string.Empty;
     public int MaxGroups { get; init; }
+    public int? TeamSize { get; init; }
     public int EntryPoints { get; init; }
     public int PrizePool { get; init; }
     public DateTime ScheduledAt { get; init; }

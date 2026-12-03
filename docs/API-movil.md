@@ -175,7 +175,8 @@ Desde la v0.12.0 ya están todos los endpoints. Lo único pendiente es conectar 
 - **Inscribirse:** `POST /tournaments/{code}/join` con `{ group_id }` y la cabecera `Idempotency-Key` (obligatoria) → `200`.
   - Solo un administrador de ese grupo, que paga de su saldo en ese grupo.
   - También sirve `POST /tournaments/{id}/join` con `{ group_id, code }`. Si el código está mal, `404`.
-  - Errores: `402` sin saldo, `409 ALREADY_IN_TOURNAMENT`, `409 TOURNAMENT_FULL`, `409 TOURNAMENT_NOT_OPEN`.
+  - Errores: `402` sin saldo, `409 ALREADY_IN_TOURNAMENT`, `409 TOURNAMENT_FULL`, `409 TOURNAMENT_NOT_OPEN`, `409 PLAYER_IN_OTHER_GROUP` (alguien del equipo ya juega con otro grupo inscrito).
+  - `players` (opcional, también al crear): `user_id` de quienes juegan por el grupo. Sin lista juegan todos los miembros activos. Solo reportan, confirman o disputan quienes están en el equipo; el organizador puede arbitrar si no está en ninguno de los dos equipos.
 - **Salir:** `DELETE /tournaments/{id}/join?group_id=…` → `204` y se devuelve la inscripción. Solo funciona antes de iniciar. El grupo organizador no puede salir (`409 ORGANIZER_GROUP_CANNOT_LEAVE`); tiene que cancelar.
 - **Editar:** `PATCH /tournaments/{id}` con `{ game?, scheduled_at?, max_groups? }`. Solo el organizador y solo en `open`; si no, `409`.
 - **Cancelar:** `POST /tournaments/{id}/cancel`. Solo el organizador. Todos recuperan su inscripción y les llega el aviso `tournament_cancelled`.

@@ -96,7 +96,7 @@ public sealed class MatchService
         CancellationToken cancellationToken)
     {
         var (match, tournament) = await LoadAsync(matchId, cancellationToken);
-        var side = await RequirePlayerAsync(userId, match, groupId, cancellationToken);
+        var side = await RequirePlayerAsync(userId, tournament, match, groupId, cancellationToken);
         RequireInProgress(tournament);
         if (match.Status != "pending" || match.P1GroupId is null || match.P2GroupId is null)
         {
@@ -149,7 +149,7 @@ public sealed class MatchService
     public async Task<MatchResponse> ConfirmAsync(ObjectId userId, string matchId, CancellationToken cancellationToken)
     {
         var (match, tournament) = await LoadAsync(matchId, cancellationToken);
-        var side = await RequireRivalOfReportAsync(userId, match, cancellationToken);
+        var side = await RequireRivalOfReportAsync(userId, tournament, match, cancellationToken);
         RequireInProgress(tournament);
         if (match.Status != "reported")
         {
@@ -170,7 +170,7 @@ public sealed class MatchService
     public async Task<MatchResponse> DisputeAsync(ObjectId userId, string matchId, DisputeMatchRequest request, CancellationToken cancellationToken)
     {
         var (match, tournament) = await LoadAsync(matchId, cancellationToken);
-        var side = await RequireRivalOfReportAsync(userId, match, cancellationToken);
+        var side = await RequireRivalOfReportAsync(userId, tournament, match, cancellationToken);
         RequireInProgress(tournament);
         if (match.Status != "reported")
         {
@@ -227,8 +227,9 @@ public sealed class MatchService
             throw ApiException.Conflict(ErrorCodes.InvalidMatchState, "A esta partida le falta un rival.");
         }
 
-        if (await _members.GetAsync(match.P1GroupId.Value, userId, cancellationToken) is not null
-            || await _members.GetAsync(match.P2GroupId.Value, userId, cancellationToken) is not null)
+        // CLARIFICACION #105 con 010-R5b: no resuelve quien juega en el equipo de alguno de los dos grupos.
+        if (await PlaysForAsync(tournament, match.P1GroupId.Value, userId, cancellationToken)
+            || await PlaysForAsync(tournament, match.P2GroupId.Value, userId, cancellationToken))
         {
             throw ApiException.Conflict(ErrorCodes.OrganizerPlaysMatch, "Juegas en esta partida: no puedes resolverla tú (CLARIFICACION #105).");
         }
@@ -382,12 +383,32 @@ public sealed class MatchService
 
     // ------------------------------------------------------------------ 010-R16
 
-    /// <summary>010-R16 (CLARIFICACION #101): al eliminar un grupo, cancela los torneos en curso que quedan con menos de 2 grupos activos.</summary>
+    /// <summary>
+    /// 010-R16 (CLARIFICACION #101): al eliminar un grupo, cancela los torneos en curso que quedan con menos de 2 grupos
+    /// activos. Si el torneo sigue abierto, el grupo eliminado sale con devolución; si era el organizador, se cancela.
+    /// </summary>
     public async Task<int> OnGroupDeletedAsync(ObjectId groupId, ObjectId actorId, CancellationToken cancellationToken)
     {
         var cancelled = 0;
         foreach (var tournament in await _tournaments.ListActiveForGroupAsync(groupId, cancellationToken))
         {
+            if (tournament.Status == "open")
+            {
+                if (tournament.GroupId == groupId)
+                {
+                    if (await _tournamentService.CancelInternalAsync(tournament, "by_organizer", actorId, cancellationToken) is not null)
+                    {
+                        cancelled++;
+                    }
+                }
+                else if (await _tournaments.LeaveAsync(tournament.Id, groupId, DateTime.UtcNow, cancellationToken) is not null)
+                {
+                    await _tournamentService.BumpAsync(tournament.Id, cancellationToken);
+                }
+
+                continue;
+            }
+
             if (tournament.Status != "in_progress")
             {
                 continue;
@@ -511,14 +532,19 @@ public sealed class MatchService
         }
     }
 
-    /// <summary>Miembro activo de P1 o P2; si es de los dos grupos, group_id decide por cuál juega.</summary>
-    private async Task<Side> RequirePlayerAsync(ObjectId userId, Match match, string? groupId, CancellationToken cancellationToken)
+    /// <summary>010-R5b: miembro activo del grupo y parte de su equipo en este torneo.</summary>
+    private async Task<bool> PlaysForAsync(Tournament tournament, ObjectId groupId, ObjectId userId, CancellationToken cancellationToken) =>
+        await _members.GetAsync(groupId, userId, cancellationToken) is not null
+        && (await _tournamentService.TeamOfAsync(tournament, groupId, cancellationToken)).Contains(userId);
+
+    /// <summary>Del equipo de P1 o de P2; si aparece en los dos (inscripciones anteriores), group_id decide.</summary>
+    private async Task<Side> RequirePlayerAsync(ObjectId userId, Tournament tournament, Match match, string? groupId, CancellationToken cancellationToken)
     {
-        var inP1 = match.P1GroupId is ObjectId p1 && await _members.GetAsync(p1, userId, cancellationToken) is not null;
-        var inP2 = match.P2GroupId is ObjectId p2 && await _members.GetAsync(p2, userId, cancellationToken) is not null;
+        var inP1 = match.P1GroupId is ObjectId p1 && await PlaysForAsync(tournament, p1, userId, cancellationToken);
+        var inP2 = match.P2GroupId is ObjectId p2 && await PlaysForAsync(tournament, p2, userId, cancellationToken);
         if (!inP1 && !inP2)
         {
-            throw ApiException.Forbidden(ErrorCodes.NotMatchPlayer, "Solo los grupos de esta partida pueden reportarla.");
+            throw ApiException.Forbidden(ErrorCodes.NotMatchPlayer, "Solo quienes juegan por los grupos de esta partida pueden reportarla.");
         }
 
         if (inP1 && inP2)
@@ -535,7 +561,7 @@ public sealed class MatchService
     }
 
     /// <summary>Confirma o disputa un miembro del grupo que NO reportó, y nunca quien reportó.</summary>
-    private async Task<Side> RequireRivalOfReportAsync(ObjectId userId, Match match, CancellationToken cancellationToken)
+    private async Task<Side> RequireRivalOfReportAsync(ObjectId userId, Tournament tournament, Match match, CancellationToken cancellationToken)
     {
         if (match.Status is not ("reported" or "disputed") || match.ReportedByGroupId is null)
         {
@@ -548,9 +574,9 @@ public sealed class MatchService
             throw ApiException.Forbidden(ErrorCodes.CannotConfirmOwnReport, "Tú reportaste el resultado: lo confirma o disputa el otro grupo.");
         }
 
-        if (await _members.GetAsync(rivalGroup, userId, cancellationToken) is null)
+        if (!await PlaysForAsync(tournament, rivalGroup, userId, cancellationToken))
         {
-            throw ApiException.Forbidden(ErrorCodes.NotMatchPlayer, "Solo el grupo rival puede confirmar o disputar.");
+            throw ApiException.Forbidden(ErrorCodes.NotMatchPlayer, "Solo el equipo rival puede confirmar o disputar.");
         }
 
         return new Side(rivalGroup, rivalGroup == match.P1GroupId);

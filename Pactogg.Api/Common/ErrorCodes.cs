@@ -70,6 +70,7 @@ public static class ErrorCodes
     public const string TournamentNotInProgress = "TOURNAMENT_NOT_IN_PROGRESS";
     public const string InvalidMatchState = "INVALID_MATCH_STATE";
     public const string NotMatchPlayer = "NOT_MATCH_PLAYER";
+    public const string PlayerInOtherGroup = "PLAYER_IN_OTHER_GROUP";
     public const string CannotConfirmOwnReport = "CANNOT_CONFIRM_OWN_REPORT";
     public const string OrganizerPlaysMatch = "ORGANIZER_PLAYS_MATCH";
     public const string TieNotAllowed = "TIE_NOT_ALLOWED";
