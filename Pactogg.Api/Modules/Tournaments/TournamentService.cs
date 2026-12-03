@@ -164,6 +164,8 @@ public sealed class TournamentService
             throw ApiException.Conflict(ErrorCodes.TournamentAlreadyActive, "Tu grupo ya organiza un torneo abierto o en curso.");
         }
 
+        var roster = await ResolveRosterAsync(group.Id, request.Players, request.TeamSize, cancellationToken);
+
         var tournament = new Tournament
         {
             Id = ObjectId.GenerateNewId(),
@@ -173,11 +175,12 @@ public sealed class TournamentService
             Game = game,
             Format = format,
             MaxGroups = size,
+            TeamSize = request.TeamSize,
             EntryPoints = request.EntryPoints,
             PrizePool = request.EntryPoints,
             ScheduledAt = scheduledAt,
             Participants = [group.Id],
-            Entries = [new TournamentEntry { GroupId = group.Id, PaidBy = userId, Amount = request.EntryPoints, Status = "active", JoinedAt = now }],
+            Entries = [new TournamentEntry { GroupId = group.Id, PaidBy = userId, Amount = request.EntryPoints, Status = "active", JoinedAt = now, Players = roster }],
             Status = "open",
             CreatedAt = now,
             UpdatedAt = now
@@ -306,8 +309,12 @@ public sealed class TournamentService
 
         var (group, _) = await RequireAdminAsync(userId, request.GroupId, cancellationToken);
         EnsureCanJoin(tournament, group.Id);
+        var roster = await ResolveRosterAsync(group.Id, request.Players, tournament.TeamSize, cancellationToken);
+        await EnsureNoPlayerInOtherTeamAsync(tournament, group.Id, roster, cancellationToken);
 
-        var result = await _tournaments.JoinAsync(tournament.Id, tournament.MaxGroups, tournament.EntryPoints, group.Id, userId, DateTime.UtcNow, cancellationToken);
+        var now = DateTime.UtcNow;
+        var entry = new TournamentEntry { GroupId = group.Id, PaidBy = userId, Amount = tournament.EntryPoints, Status = "active", JoinedAt = now, Players = roster };
+        var result = await _tournaments.JoinAsync(tournament.Id, tournament.MaxGroups, entry, now, cancellationToken);
         if (result.Outcome == TournamentWriteOutcome.InsufficientPoints)
         {
             throw ApiException.PaymentRequired(ErrorCodes.InsufficientPoints, "No tienes puntos suficientes en este grupo para la inscripción.");
@@ -317,6 +324,7 @@ public sealed class TournamentService
         {
             var fresh = await _tournaments.GetByIdAsync(tournament.Id, cancellationToken) ?? throw ApiException.NotFound("El torneo no existe.");
             EnsureCanJoin(fresh, group.Id);
+            await EnsureNoPlayerInOtherTeamAsync(fresh, group.Id, roster, cancellationToken);
             throw ApiException.Conflict(ErrorCodes.TournamentNotOpen, "El torneo cambió mientras te inscribías; inténtalo de nuevo.");
         }
 
@@ -490,6 +498,73 @@ public sealed class TournamentService
         return (group, member);
     }
 
+    /// <summary>
+    /// 010-R5b: el equipo que juega por el grupo. Sin lista juegan todos los miembros activos; con lista, cada persona
+    /// debe ser miembro activo del grupo.
+    /// </summary>
+    private async Task<List<ObjectId>> ResolveRosterAsync(ObjectId groupId, IReadOnlyList<string>? players, int? teamSize, CancellationToken cancellationToken)
+    {
+        if (teamSize is int size && (players is null || players.Distinct().Count() != size))
+        {
+            throw ApiException.Unprocessable(
+                ErrorCodes.ValidationError,
+                size == 1 ? "Este torneo es uno contra uno: elige 1 jugador de tu grupo." : $"Este torneo es de {size} por equipo: elige exactamente {size} jugadores de tu grupo.");
+        }
+
+        if (players is null || players.Count == 0)
+        {
+            var (members, _) = await _members.ListByGroupAsync(groupId, null, 50, null, cancellationToken);
+            return members.Select(x => x.UserId).ToList();
+        }
+
+        var roster = new List<ObjectId>();
+        foreach (var raw in players.Distinct())
+        {
+            if (!ObjectId.TryParse(raw, out var playerId) || await _members.GetAsync(groupId, playerId, cancellationToken) is null)
+            {
+                throw ApiException.Unprocessable(ErrorCodes.ValidationError, "Solo puedes elegir a miembros activos de tu grupo para el equipo.");
+            }
+
+            roster.Add(playerId);
+        }
+
+        return roster;
+    }
+
+    /// <summary>Quienes juegan por un grupo inscrito; en inscripciones anteriores a 010-R5b, todos sus miembros activos.</summary>
+    internal async Task<IReadOnlyList<ObjectId>> TeamOfAsync(Tournament tournament, ObjectId groupId, CancellationToken cancellationToken)
+    {
+        var entry = tournament.Entries.LastOrDefault(x => x.GroupId == groupId && x.Status == "active");
+        if (entry is not null && entry.Players.Count > 0)
+        {
+            return entry.Players;
+        }
+
+        var (members, _) = await _members.ListByGroupAsync(groupId, null, 50, null, cancellationToken);
+        return members.Select(x => x.UserId).ToList();
+    }
+
+    /// <summary>010-R5b: una persona solo juega con un equipo por torneo.</summary>
+    private async Task EnsureNoPlayerInOtherTeamAsync(Tournament tournament, ObjectId groupId, IReadOnlyList<ObjectId> roster, CancellationToken cancellationToken)
+    {
+        foreach (var other in tournament.Participants.Where(x => x != groupId))
+        {
+            var team = await TeamOfAsync(tournament, other, cancellationToken);
+            var shared = roster.FirstOrDefault(team.Contains);
+            if (shared == ObjectId.Empty)
+            {
+                continue;
+            }
+
+            var member = await _members.GetAsync(groupId, shared, cancellationToken);
+            var otherGroup = await _groups.GetByIdAsync(other, cancellationToken);
+            var who = string.IsNullOrEmpty(member?.NickLower) ? "Alguien de tu equipo" : $"@{member.NickLower}";
+            throw ApiException.Conflict(
+                ErrorCodes.PlayerInOtherGroup,
+                $"{who} ya juega en este torneo con otro grupo ({otherGroup?.Name ?? "otro grupo"}). Una persona solo puede estar en un equipo por torneo.");
+        }
+    }
+
     /// <summary>Miembro activo de un grupo inscrito (incluye al organizador y a su grupo).</summary>
     private async Task RequireViewerAsync(ObjectId userId, Tournament tournament, CancellationToken cancellationToken)
     {
@@ -610,12 +685,15 @@ public sealed class TournamentService
             var group = await _groups.GetByIdAsync(groupId, cancellationToken);
             if (group is not null)
             {
+                var players = await TeamOfAsync(tournament, group.Id, cancellationToken);
                 groups.Add(new TournamentGroupResponse
                 {
                     GroupId = group.Id.ToString(),
                     Name = group.DeletedAt is null ? group.Name : "Grupo eliminado",
                     MemberCount = group.MemberCount,
-                    IsOrganizer = group.Id == tournament.GroupId
+                    IsOrganizer = group.Id == tournament.GroupId,
+                    PlayerCount = players.Count,
+                    Playing = players.Contains(viewerId)
                 });
             }
         }
@@ -650,6 +728,7 @@ public sealed class TournamentService
         Game = tournament.Game,
         Format = tournament.Format,
         MaxGroups = tournament.MaxGroups,
+        TeamSize = tournament.TeamSize,
         EntryPoints = tournament.EntryPoints,
         PrizePool = tournament.PrizePool,
         ScheduledAt = tournament.ScheduledAt,

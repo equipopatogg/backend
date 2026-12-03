@@ -23,6 +23,11 @@ public sealed class Tournament
     [BsonElement("max_groups")]
     public int MaxGroups { get; set; } = 8;
 
+    /// <summary>010-R5b: personas por equipo (1 = uno contra uno). null en torneos anteriores: equipo libre.</summary>
+    [BsonElement("team_size")]
+    [BsonIgnoreIfNull]
+    public int? TeamSize { get; set; }
+
     /// <summary>Inscripciones con quién pagó, para devolverlas (010-D2).</summary>
     [BsonElement("entries")]
     public List<TournamentEntry> Entries { get; set; } = [];
@@ -89,4 +94,11 @@ public sealed class TournamentEntry
 
     [BsonElement("joined_at")]
     public DateTime JoinedAt { get; set; }
+
+    /// <summary>
+    /// Equipo que juega por el grupo (010-R5b). Una persona solo juega con un equipo por torneo.
+    /// Vacío en inscripciones anteriores a esta regla: ahí juegan todos los miembros activos.
+    /// </summary>
+    [BsonElement("players")]
+    public List<ObjectId> Players { get; set; } = [];
 }

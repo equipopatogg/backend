@@ -89,22 +89,32 @@ public sealed class MongoTournamentRepository : ITournamentRepository
             return new TournamentWriteResult(TournamentWriteOutcome.Ok, tournament);
         }, cancellationToken);
 
-    public Task<TournamentWriteResult> JoinAsync(ObjectId id, int expectedMaxGroups, int amount, ObjectId groupId, ObjectId payerId, DateTime now, CancellationToken cancellationToken) =>
+    public Task<TournamentWriteResult> JoinAsync(ObjectId id, int expectedMaxGroups, TournamentEntry entry, DateTime now, CancellationToken cancellationToken) =>
         InTransactionAsync(async session =>
         {
+            var groupId = entry.GroupId;
+            var payerId = entry.PaidBy;
+            var amount = entry.Amount;
             var builder = Builders<Tournament>.Filter;
+            // 010-R5b: nadie del equipo puede estar ya en el equipo activo de otro grupo (también ante carreras).
+            var taken = new BsonDocument("entries", new BsonDocument("$elemMatch", new BsonDocument
+            {
+                { "status", "active" },
+                { "players", new BsonDocument("$in", new BsonArray(entry.Players)) }
+            }));
             var filter = builder.Eq(x => x.Id, id)
                 & builder.Eq(x => x.Status, "open")
                 & builder.Eq(x => x.MaxGroups, expectedMaxGroups)
                 & builder.Eq(x => x.EntryPoints, amount)
                 & builder.Not(builder.AnyEq(x => x.Participants, groupId))
-                & builder.Exists($"participants.{expectedMaxGroups - 1}", false);
+                & builder.Exists($"participants.{expectedMaxGroups - 1}", false)
+                & builder.Not(new BsonDocumentFilterDefinition<Tournament>(taken));
             var updated = await _context.Tournaments.FindOneAndUpdateAsync(
                 session,
                 filter,
                 Builders<Tournament>.Update
                     .Push(x => x.Participants, groupId)
-                    .Push(x => x.Entries, new TournamentEntry { GroupId = groupId, PaidBy = payerId, Amount = amount, Status = "active", JoinedAt = now })
+                    .Push(x => x.Entries, entry)
                     .Inc(x => x.PrizePool, amount)
                     .Set(x => x.UpdatedAt, now),
                 new FindOneAndUpdateOptions<Tournament> { ReturnDocument = ReturnDocument.After },

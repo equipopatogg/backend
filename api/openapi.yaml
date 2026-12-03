@@ -1413,6 +1413,7 @@ paths:
         Un administrador del grupo lo inscribe y paga la inscripción de su saldo en ese grupo (010-R5, 010-D2).
         La ruta acepta el id (entonces code es obligatorio en el cuerpo) o directamente el código. Código incorrecto → 404.
         Sin saldo 402; ya inscrito 409 ALREADY_IN_TOURNAMENT; lleno 409 TOURNAMENT_FULL; no abierto 409 TOURNAMENT_NOT_OPEN.
+        Una persona solo juega con un equipo por torneo (010-R5b): si alguien del equipo ya juega con otro grupo inscrito, 409 PLAYER_IN_OTHER_GROUP.
       security:
         - BearerAuth: []
       parameters:
@@ -3210,6 +3211,8 @@ components:
         max_groups: { type: integer, enum: [4, 8, 16] }
         entry_points: { type: integer, minimum: 0, maximum: 500, default: 0 }
         scheduled_at: { type: string, format: date-time, description: Fecha futura }
+        team_size: { type: integer, minimum: 1, maximum: 20, description: "010-R5b: personas por equipo (1 = uno contra uno); con valor, players debe traer exactamente ese número" }
+        players: { type: array, maxItems: 50, items: { type: string }, description: "010-R5b: user_id de quienes juegan por el grupo organizador; sin lista juegan todos sus miembros activos" }
     UpdateTournamentRequest:
       type: object
       properties:
@@ -3222,6 +3225,7 @@ components:
       properties:
         group_id: { type: string }
         code: { type: string, minLength: 6, maxLength: 6, description: Obligatorio si la ruta lleva el id del torneo }
+        players: { type: array, maxItems: 50, items: { type: string }, description: "010-R5b: user_id de quienes juegan por el grupo (miembros activos); sin lista juegan todos" }
     TournamentGroup:
       type: object
       properties:
@@ -3229,6 +3233,8 @@ components:
         name: { type: string }
         member_count: { type: integer }
         is_organizer: { type: boolean }
+        player_count: { type: integer, description: Cuántas personas juegan por el grupo (010-R5b) }
+        playing: { type: boolean, description: true si quien consulta juega por este grupo }
     Tournament:
       type: object
       properties:
@@ -3238,6 +3244,7 @@ components:
         game: { type: string }
         format: { type: string }
         max_groups: { type: integer, enum: [4, 8, 16] }
+        team_size: { type: integer, nullable: true, description: Personas por equipo; null en torneos anteriores (equipo libre) }
         entry_points: { type: integer }
         prize_pool: { type: integer }
         scheduled_at: { type: string, format: date-time }
