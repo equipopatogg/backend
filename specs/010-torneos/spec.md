@@ -39,7 +39,7 @@ Torneos individuales, otros formatos (solo eliminación directa), torneos oficia
 | 010-R13 | Cuando el organizador resuelva una disputa, o confirme un reporte que lleva más de 24 h sin respuesta, o declare abandono, el sistema deberá fijar el ganador y avanzar; si el organizador juega esa partida, `409` (CLARIFICACION #105). | MAT-06 |
 | 010-R14 | Cuando se confirme la final, el sistema deberá marcar el torneo `finished`, repartir la bolsa en partes iguales entre los representantes del grupo campeón que jugaron (el residuo al primero en orden de juego) con `tournament_prize`, otorgar el trofeo y avisar a todos los grupos. | Interno |
 | 010-R15 | Cuando un miembro pida su siguiente partida, el sistema deberá devolver la partida pendiente más próxima de cualquiera de sus grupos o `null`. | MAT-07 |
-| 010-R16 | Si un torneo `in_progress` se queda con menos de 2 grupos activos, entonces el sistema deberá cancelarlo y devolver las inscripciones (CLARIFICACION #101). | Interno |
+| 010-R16 | Si un torneo `in_progress` se queda con menos de 2 grupos activos, entonces el sistema deberá cancelarlo y devolver las inscripciones (CLARIFICACION #101). Si el torneo sigue `open`, el grupo eliminado sale con devolución y, si era el organizador, el torneo se cancela (`by_organizer`). | Interno |
 
 ## 4. Requisitos no funcionales
 
@@ -73,7 +73,7 @@ TOR-01..09, MAT-01..07 (rutas en la lista de endpoints). Esquemas: `CreateTourna
 | 010-AC4 | Cumple | `Spec010MatchTests.AC4_AC6_TieRejected_ReportAndRivalConfirm_WinnerAdvances_FinalSplitsThePoolAndAwardsTrophy` |
 | 010-AC5 | Cumple | `Spec010MatchTests.AC5_Dispute_OrganizerResolves_AndCannotResolveTheMatchHePlays`, `AC5_ReportWithoutAnswer24h_OrganizerConfirms_AbandonmentInTheFinal_PrizeToWhoPlayed` |
 | 010-AC6 | Cumple | `Spec010MatchTests.AC4_AC6_…` (suma de premios = bolsa, trofeo a los dos que jugaron), `AC6_Split_EqualParts_RemainderToTheFirst` |
-| 010-AC7 | Cumple | `Spec010TournamentTests.AC7_CancelInProgress_RefundsEveryone_AndCancelsOpenMatches`, `Spec010MatchTests.AC7_GroupDeleted_LeavesLessThan2_CancelsAndRefunds_With3GroupsKeepsGoing` |
+| 010-AC7 | Cumple | `Spec010TournamentTests.AC7_CancelInProgress_RefundsEveryone_AndCancelsOpenMatches`, `Spec010MatchTests.AC7_GroupDeleted_LeavesLessThan2_CancelsAndRefunds_With3GroupsKeepsGoing`, `Spec010TournamentTests.R16_GroupDeletedWhileOpen_ParticipantLeavesWithRefund_OrganizerGroupCancels`, `Spec010TournamentTests.R5_SameAdminEnrollsTwoOfHisGroups_PaysFromEach_LeaveRefunds_RejoinCharges` |
 | 010-AC8 | Cumple | `Spec010TournamentTests.AC3_AC8_…`, `AC8_Detail_ShowsGroupsWithoutPersonalData_CodeOnlyForAdmins_PreviewByCode` |
 
 ## 7. Decisiones (aprobadas por el PO el 2026-11-07)

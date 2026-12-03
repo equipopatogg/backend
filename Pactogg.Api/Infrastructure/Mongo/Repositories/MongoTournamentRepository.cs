@@ -354,6 +354,16 @@ public sealed class MongoTournamentRepository : ITournamentRepository
 
             return new TournamentWriteResult(TournamentWriteOutcome.StateChanged, null);
         }
+        catch (MongoWriteException ex) when (ex.WriteError?.Category == ServerErrorCategory.DuplicateKey)
+        {
+            // Nunca debe llegar un 500 al cliente por un movimiento repetido: se trata como conflicto (409).
+            if (session.IsInTransaction)
+            {
+                await session.AbortTransactionAsync(CancellationToken.None);
+            }
+
+            return new TournamentWriteResult(TournamentWriteOutcome.StateChanged, null);
+        }
         catch
         {
             if (session.IsInTransaction)

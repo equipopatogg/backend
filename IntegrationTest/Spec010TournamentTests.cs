@@ -263,6 +263,53 @@ public sealed class Spec010TournamentTests : IClassFixture<PactoggWebFactory>
         notifications.EnumerateArray().Should().Contain(x => x.GetProperty("type").GetString() == "tournament_cancelled");
     }
 
+    // ---------------------------------------------------------------- TOR-06, TOR-07 con el mismo administrador en dos grupos
+
+    [Fact]
+    public async Task R5_SameAdminEnrollsTwoOfHisGroups_PaysFromEach_LeaveRefunds_RejoinCharges()
+    {
+        var a = await AdminGroupAsync("Primero");
+        var second = await Api.Data(await a.Client.PostAsJsonAsync("/api/v1/groups", Api.Group("Segundo")));
+        var secondId = second.GetProperty("id").GetString()!;
+        var (id, code) = await CreateAsync(a, entry: 30, size: 4);
+
+        var join = await JoinAsync(a.Client, code, secondId, null, null);
+        join.StatusCode.Should().Be(HttpStatusCode.OK, "el mismo administrador puede inscribir otro de sus grupos (antes daba 500 por el índice del historial)");
+        (await Api.Data(join)).GetProperty("prize_pool").GetInt32().Should().Be(60);
+        Balance(a.GroupId, a.UserId).Should().Be(70);
+        Balance(secondId, a.UserId).Should().Be(70, "cada grupo paga de su propio saldo");
+
+        (await a.Client.DeleteAsync($"/api/v1/tournaments/{id}/join?group_id={secondId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Balance(secondId, a.UserId).Should().Be(100, "salir devuelve la inscripción");
+        _factory.Tournaments.Get(ObjectId.Parse(id)).PrizePool.Should().Be(30);
+
+        (await JoinAsync(a.Client, code, secondId, null, null)).StatusCode.Should().Be(HttpStatusCode.OK, "puede volver a inscribirse mientras esté abierto");
+        Balance(secondId, a.UserId).Should().Be(70);
+        _factory.Tournaments.Get(ObjectId.Parse(id)).PrizePool.Should().Be(60);
+        _factory.Ledger.Entries.Where(x => x.RefId == ObjectId.Parse(id)).Sum(x => x.Amount).Should().Be(-60);
+    }
+
+    // ---------------------------------------------------------------- 010-R16 con el torneo abierto
+
+    [Fact]
+    public async Task R16_GroupDeletedWhileOpen_ParticipantLeavesWithRefund_OrganizerGroupCancels()
+    {
+        var a = await AdminGroupAsync("Organiza abierto");
+        var b = await AdminGroupAsync("Se borra abierto");
+        var (id, code) = await CreateAsync(a, entry: 20, size: 4);
+        (await JoinAsync(b.Client, code, b.GroupId, null, null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        (await b.Client.DeleteAsync($"/api/v1/groups/{b.GroupId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var t = _factory.Tournaments.Get(ObjectId.Parse(id));
+        t.Status.Should().Be("open");
+        t.Participants.Should().Equal(ObjectId.Parse(a.GroupId));
+        t.PrizePool.Should().Be(20);
+
+        (await a.Client.DeleteAsync($"/api/v1/groups/{a.GroupId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        _factory.Tournaments.Get(ObjectId.Parse(id)).Status.Should().Be("cancelled", "sin grupo organizador el torneo no puede seguir abierto");
+        _factory.Ledger.Entries.Where(x => x.RefId == ObjectId.Parse(id)).Sum(x => x.Amount).Should().Be(0);
+    }
+
     // ---------------------------------------------------------------- apoyo
 
     private sealed record AdminGroup(HttpClient Client, string UserId, string GroupId, string InviteCode);

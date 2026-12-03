@@ -382,12 +382,32 @@ public sealed class MatchService
 
     // ------------------------------------------------------------------ 010-R16
 
-    /// <summary>010-R16 (CLARIFICACION #101): al eliminar un grupo, cancela los torneos en curso que quedan con menos de 2 grupos activos.</summary>
+    /// <summary>
+    /// 010-R16 (CLARIFICACION #101): al eliminar un grupo, cancela los torneos en curso que quedan con menos de 2 grupos
+    /// activos. Si el torneo sigue abierto, el grupo eliminado sale con devolución; si era el organizador, se cancela.
+    /// </summary>
     public async Task<int> OnGroupDeletedAsync(ObjectId groupId, ObjectId actorId, CancellationToken cancellationToken)
     {
         var cancelled = 0;
         foreach (var tournament in await _tournaments.ListActiveForGroupAsync(groupId, cancellationToken))
         {
+            if (tournament.Status == "open")
+            {
+                if (tournament.GroupId == groupId)
+                {
+                    if (await _tournamentService.CancelInternalAsync(tournament, "by_organizer", actorId, cancellationToken) is not null)
+                    {
+                        cancelled++;
+                    }
+                }
+                else if (await _tournaments.LeaveAsync(tournament.Id, groupId, DateTime.UtcNow, cancellationToken) is not null)
+                {
+                    await _tournamentService.BumpAsync(tournament.Id, cancellationToken);
+                }
+
+                continue;
+            }
+
             if (tournament.Status != "in_progress")
             {
                 continue;
