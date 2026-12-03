@@ -1374,7 +1374,7 @@ public sealed class InMemoryTournamentRepository : ITournamentRepository
 
     private static Tournament Clone(Tournament t) => new()
     {
-        Id = t.Id, GroupId = t.GroupId, OrganizerId = t.OrganizerId, Code = t.Code, MaxGroups = t.MaxGroups, Game = t.Game, Format = t.Format,
+        Id = t.Id, GroupId = t.GroupId, OrganizerId = t.OrganizerId, Code = t.Code, MaxGroups = t.MaxGroups, TeamSize = t.TeamSize, Game = t.Game, Format = t.Format,
         EntryPoints = t.EntryPoints, PrizePool = t.PrizePool, ScheduledAt = t.ScheduledAt, Participants = [.. t.Participants],
         Entries = t.Entries.Select(e => new TournamentEntry { GroupId = e.GroupId, PaidBy = e.PaidBy, Amount = e.Amount, Status = e.Status, JoinedAt = e.JoinedAt, Players = [.. e.Players] }).ToList(),
         Status = t.Status, WinnerGroupId = t.WinnerGroupId, StartedAt = t.StartedAt, FinishedAt = t.FinishedAt, CancelledAt = t.CancelledAt,
