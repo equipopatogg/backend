@@ -53,9 +53,11 @@ public sealed class Spec004AdminDeleteTests : IClassFixture<PactoggWebFactory>
     public async Task CON10_OutsiderCannotDelete()
     {
         var (admin, _) = await Api.RegisterAsync(_factory);
+        var (rival, rivalUser) = await Api.RegisterAsync(_factory);
         var (outsider, _) = await Api.RegisterAsync(_factory);
-        var (groupId, _) = await Api.CreateGroupAsync(admin);
-        var contractId = await Api.CreateContractAsync(admin, groupId, null);
+        var (groupId, code) = await Api.CreateGroupAsync(admin);
+        await Api.JoinAsync(rival, code);
+        var contractId = await Api.CreateContractAsync(admin, groupId, rivalUser.Id);
         _factory.Contracts.Get(ObjectId.Parse(contractId)).Status = "expired";
 
         (await outsider.PostAsync($"/api/v1/contracts/{contractId}/delete", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
