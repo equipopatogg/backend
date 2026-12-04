@@ -56,7 +56,9 @@ public sealed class Spec004AdminDeleteTests : IClassFixture<PactoggWebFactory>
         var (rival, rivalUser) = await Api.RegisterAsync(_factory);
         var (outsider, _) = await Api.RegisterAsync(_factory);
         var (groupId, code) = await Api.CreateGroupAsync(admin);
+        var (third, _) = await Api.RegisterAsync(_factory);
         await Api.JoinAsync(rival, code);
+        await Api.JoinAsync(third, code);
         var contractId = await Api.CreateContractAsync(admin, groupId, rivalUser.Id);
         _factory.Contracts.Get(ObjectId.Parse(contractId)).Status = "expired";
 
