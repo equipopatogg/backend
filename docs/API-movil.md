@@ -55,6 +55,7 @@
 | CON-02 | `GET /api/v1/groups/{gid}/contracts` | Sí | `status?`, `mine?=true`, `game?`, `q?`, `limit`, `cursor` | `200` tablero (más reciente primero) |
 | CON-03 | `GET /api/v1/contracts/{id}` | Sí | — | `200` reto con `accepted_by`, `evidence_count`, `version`… |
 | CON-06 | `POST /api/v1/contracts/{id}/accept` | Sí | sin cuerpo, o `{ "version": n }` | `200` reto `in_progress` + `my_points` (saldo tras la fianza); `402 INSUFFICIENT_POINTS`; `403 NOT_CONTRACT_TARGET`; `409 CANNOT_ACCEPT_OWN_CONTRACT` / `INVALID_CONTRACT_STATE` |
+| CON-10 | `POST /api/v1/contracts/{id}/delete` | Sí | sin cuerpo | `204`; solo admin del grupo y solo retos terminados (`fulfilled`, `cheating`, `expired`, `cancelled`); después el reto da `404` y sale de listas, fama y tramposos; no mueve puntos. `403 NOT_GROUP_ADMIN`; `409 INVALID_CONTRACT_STATE` si sigue activo o en votación |
 | CON-07 | `POST /api/v1/contracts/{id}/reject` | Sí | sin cuerpo, o `{ "version": n }` | `200` reto `cancelled` con `closed_reason: "rejected"`; solo el retado; `409` si ya no está `open` |
 | EVI-03 | `GET /api/v1/contracts/{id}/evidence` | Sí | — | `200` evidencias aprobadas con `url` (CDN para fotos) |
 | VOT-01 | `GET /api/v1/me/votes/pending` | Sí | `limit`, `cursor` | `200` retos que me toca votar (`contract`, `voting_ends_at`) |

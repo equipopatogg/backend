@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using MongoDB.Bson;
 using MongoDB.Driver;
+using Pactogg.Api.Modules.Contracts;
 using Pactogg.Api.Modules.Contracts.Abstractions;
 using Pactogg.Api.Modules.Contracts.Domain;
 using Pactogg.Api.Modules.Auth.Domain;
@@ -23,7 +24,19 @@ public sealed class MongoContractRepository : IContractRepository
         _context.Contracts.InsertOneAsync(contract, cancellationToken: cancellationToken);
 
     public async Task<Contract?> GetByIdAsync(ObjectId id, CancellationToken cancellationToken) =>
-        await _context.Contracts.Find(x => x.Id == id).FirstOrDefaultAsync(cancellationToken);
+        await _context.Contracts.Find(x => x.Id == id && x.DeletedAt == null).FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<Contract?> TryDeleteFinishedAsync(ObjectId id, ObjectId deletedBy, DateTime now, CancellationToken cancellationToken) =>
+        await _context.Contracts.FindOneAndUpdateAsync(
+            Builders<Contract>.Filter.Where(x => x.Id == id && x.DeletedAt == null)
+                & Builders<Contract>.Filter.In(x => x.Status, ContractRules.FinalStatuses),
+            Builders<Contract>.Update
+                .Set(x => x.DeletedAt, now)
+                .Set(x => x.DeletedBy, deletedBy)
+                .Set(x => x.UpdatedAt, now)
+                .Inc(x => x.Version, 1),
+            new FindOneAndUpdateOptions<Contract> { ReturnDocument = ReturnDocument.After },
+            cancellationToken);
 
     public async Task<(IReadOnlyList<Contract> Items, bool HasMore)> ListForGroupAsync(
         ObjectId groupId,
@@ -33,7 +46,7 @@ public sealed class MongoContractRepository : IContractRepository
         CancellationToken cancellationToken)
     {
         var builder = Builders<Contract>.Filter;
-        var query = builder.Eq(x => x.GroupId, groupId);
+        var query = builder.Eq(x => x.GroupId, groupId) & builder.Eq(x => x.DeletedAt, null);
         if (!string.IsNullOrWhiteSpace(filter.Status))
         {
             query &= builder.Eq(x => x.Status, filter.Status);
@@ -194,7 +207,7 @@ public sealed class MongoContractRepository : IContractRepository
     public async Task<(IReadOnlyList<Contract> Items, bool HasMore)> ListShameAsync(ObjectId groupId, int limit, ObjectId? cursor, CancellationToken cancellationToken)
     {
         var builder = Builders<Contract>.Filter;
-        var filter = builder.Eq(x => x.GroupId, groupId) & builder.In(x => x.Status, ["cheating", "expired"]);
+        var filter = builder.Eq(x => x.GroupId, groupId) & builder.Eq(x => x.DeletedAt, null) & builder.In(x => x.Status, ["cheating", "expired"]);
         if (cursor.HasValue)
         {
             filter &= builder.Lt(x => x.Id, cursor.Value);
@@ -211,7 +224,7 @@ public sealed class MongoContractRepository : IContractRepository
         CancellationToken cancellationToken)
     {
         var builder = Builders<Contract>.Filter;
-        var filter = builder.Eq(x => x.GroupId, groupId) & builder.Eq(x => x.Status, "fulfilled");
+        var filter = builder.Eq(x => x.GroupId, groupId) & builder.Eq(x => x.DeletedAt, null) & builder.Eq(x => x.Status, "fulfilled");
         if (cursor.HasValue)
         {
             filter &= builder.Lt(x => x.Id, cursor.Value);

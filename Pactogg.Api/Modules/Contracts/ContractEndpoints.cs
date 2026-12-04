@@ -119,6 +119,23 @@ public static class ContractEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
+        // CON-10: un administrador elimina del historial un reto ya terminado (aunque se haya cumplido).
+        group.MapPost("/{id}/delete", async (
+                string id,
+                ContractService service,
+                HttpContext context,
+                CancellationToken cancellationToken) =>
+            {
+                await service.DeleteByAdminAsync(context.User.GetRequiredObjectId(), id, cancellationToken);
+                return Results.NoContent();
+            })
+            .RequireAuthorization()
+            .WithName("DeleteContractByAdmin")
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         var nested = app.MapGroup("/api/v1/groups/{gid}/contracts").WithTags("Contracts");
 
         // CON-08 (spec 005): borrador del reto a partir de la frase dictada. No guarda nada.

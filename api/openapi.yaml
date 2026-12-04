@@ -928,6 +928,26 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/contracts/{id}/delete:
+    post:
+      tags: [Contracts]
+      operationId: deleteContractByAdmin
+      summary: Eliminar un reto terminado (CON-10)
+      description: >-
+        Un administrador del grupo quita del historial un reto en estado final (fulfilled, cheating, expired o
+        cancelled), aunque se haya cumplido. No mueve puntos ni rachas; la auditoría conserva el registro. Después el
+        reto responde 404 y deja de aparecer en listas, fama y tramposos. Miembro sin rol admin → 403 NOT_GROUP_ADMIN;
+        reto activo o en votación → 409 INVALID_CONTRACT_STATE.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ContractId'
+      responses:
+        '204': { description: Reto eliminado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /api/v1/contracts/{id}/accept:
     post:
       tags: [Contracts]

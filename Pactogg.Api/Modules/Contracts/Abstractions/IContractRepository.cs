@@ -83,6 +83,9 @@ public interface IContractRepository
     /// </summary>
     Task<Contract?> TryCancelByAdminAsync(ObjectId id, DateTime now, CancellationToken cancellationToken);
 
+    /// <summary>CON-10: marca como eliminado un reto en estado final; null si no existe, ya se eliminó o no ha terminado.</summary>
+    Task<Contract?> TryDeleteFinishedAsync(ObjectId id, ObjectId deletedBy, DateTime now, CancellationToken cancellationToken);
+
     /// <summary>Cancela un reto activo y devuelve la fianza retenida a quien aceptó (CLARIFICACION #26, #37).</summary>
     Task<Contract?> TryCancelActiveWithRefundAsync(ObjectId id, string reason, DateTime now, CancellationToken cancellationToken);
 

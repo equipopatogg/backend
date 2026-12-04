@@ -435,6 +435,33 @@ public sealed class ContractService
         return ToResponse(cancelled);
     }
 
+    /// <summary>
+    /// CON-10: un administrador del grupo quita del historial un reto que ya terminó (cumplido, tramposo, vencido o
+    /// cancelado). No mueve puntos ni rachas: ya quedaron liquidados. La auditoría conserva el registro.
+    /// </summary>
+    public async Task DeleteByAdminAsync(ObjectId userId, string id, CancellationToken cancellationToken)
+    {
+        var contract = await RequireContractForMemberAsync(userId, id, cancellationToken);
+        var member = await _members.GetAsync(contract.GroupId, userId, cancellationToken);
+        if (member?.Role != "admin")
+        {
+            throw ApiException.Forbidden(ErrorCodes.NotGroupAdmin, "Solo un administrador del grupo puede eliminar retos.");
+        }
+
+        if (!ContractRules.FinalStatuses.Contains(contract.Status))
+        {
+            throw ApiException.Conflict(ErrorCodes.InvalidContractState, contract.Status == "voting"
+                ? "El reto está en votación: espera a que el jurado decida para eliminarlo."
+                : "El reto sigue activo: cancélalo primero y después podrás eliminarlo.");
+        }
+
+        var deleted = await _contracts.TryDeleteFinishedAsync(contract.Id, userId, DateTime.UtcNow, cancellationToken)
+            ?? throw ApiException.Conflict(ErrorCodes.InvalidContractState, "El reto cambió; recarga e intenta de nuevo.");
+        await _audit.AppendAsync("contract.deleted_by_admin", userId, "contract", deleted.Id, deleted.GroupId,
+            new { contract_id = deleted.Id.ToString(), status = deleted.Status }, cancellationToken);
+        await _cache.BumpVersionAsync(CacheExtensions.GroupScope(deleted.GroupId), cancellationToken);
+    }
+
     private static void RequireChallenger(Contract contract, ObjectId userId)
     {
         if (contract.ChallengerId != userId)
