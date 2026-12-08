@@ -436,8 +436,9 @@ public sealed class ContractService
     }
 
     /// <summary>
-    /// CON-10: un administrador del grupo quita del historial un reto que ya terminó (cumplido, tramposo, vencido o
-    /// cancelado). No mueve puntos ni rachas: ya quedaron liquidados. La auditoría conserva el registro.
+    /// CON-10: un administrador del grupo quita del historial un reto en cualquier estado. Si ya terminó (cumplido,
+    /// tramposo, vencido o cancelado) no mueve puntos ni rachas. Si sigue abierto, en curso o en votación, primero se
+    /// cancela con devolución de la fianza. La auditoría conserva el registro.
     /// </summary>
     public async Task DeleteByAdminAsync(ObjectId userId, string id, CancellationToken cancellationToken)
     {
@@ -448,11 +449,12 @@ public sealed class ContractService
             throw ApiException.Forbidden(ErrorCodes.NotGroupAdmin, "Solo un administrador del grupo puede eliminar retos.");
         }
 
+        // CON-10: también abierto, en curso o en votación. Primero se cancela con devolución de fianzas (como al
+        // eliminar el grupo) para que nadie pierda puntos, y después se quita del historial.
         if (!ContractRules.FinalStatuses.Contains(contract.Status))
         {
-            throw ApiException.Conflict(ErrorCodes.InvalidContractState, contract.Status == "voting"
-                ? "El reto está en votación: espera a que el jurado decida para eliminarlo."
-                : "El reto sigue activo: cancélalo primero y después podrás eliminarlo.");
+            _ = await _contracts.TryCancelActiveWithRefundAsync(contract.Id, "deleted_by_admin", DateTime.UtcNow, cancellationToken)
+                ?? throw ApiException.Conflict(ErrorCodes.InvalidContractState, "El reto cambió; recarga e intenta de nuevo.");
         }
 
         var deleted = await _contracts.TryDeleteFinishedAsync(contract.Id, userId, DateTime.UtcNow, cancellationToken)

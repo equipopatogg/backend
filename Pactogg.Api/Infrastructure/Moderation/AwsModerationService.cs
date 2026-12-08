@@ -71,7 +71,8 @@ public sealed class AwsModerationService : IModerationService
             var response = await _comprehend.DetectToxicContentAsync(new DetectToxicContentRequest
             {
                 LanguageCode = LanguageCode.En,
-                TextSegments = [new TextSegment { Text = text }]
+                // Palabras de identidad neutrales (gay, homosexual...) no cuentan como insulto.
+                TextSegments = [new TextSegment { Text = IdentityTerms.Neutralize(text) }]
             }, cancellationToken);
 
             var results = response.ResultList ?? [];

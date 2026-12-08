@@ -107,6 +107,23 @@ public sealed class AvatarService
         return updated;
     }
 
+    /// <summary>
+    /// URL de la foto para responder ahora. Se firma al leer desde AvatarKey: la URL guardada al subirla está firmada con
+    /// las credenciales temporales del servidor y deja de abrir cuando esas credenciales caducan (horas), aunque diga 7 días.
+    /// </summary>
+    public static async Task<string?> ReadUrlAsync(IObjectStorage storage, User? user, CancellationToken cancellationToken)
+    {
+        if (user?.AvatarKey is not { Length: > 0 } key)
+        {
+            return user?.AvatarUrl;
+        }
+
+        return await storage.GetReadUrlAsync(key, TimeSpan.FromHours(1), cancellationToken) ?? user.AvatarUrl;
+    }
+
+    public Task<string?> ReadUrlAsync(User? user, CancellationToken cancellationToken) =>
+        ReadUrlAsync(_storage, user, cancellationToken);
+
     /// <summary>Borrado de la foto anterior. Si falla no se detiene la operación del usuario.</summary>
     public async Task TryDeleteAsync(string key)
     {

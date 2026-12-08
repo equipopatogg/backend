@@ -6,7 +6,7 @@ Generada con `python3 scripts/matriz_pruebas.py` a partir de `api/openapi.yaml` 
 - **Integración:** pruebas que llaman a esa ruta con la API en memoria (`WebApplicationFactory`).
 - **Seguridad:** el barrido recorre las rutas registradas en la API, no una lista a mano.
 
-Endpoints: **98** · con prueba de integración: **98** · sin integración: **0**
+Endpoints: **99** · con prueba de integración: **99** · sin integración: **0**
 
 | Método | Ruta | Unitarias | Integración | Seguridad |
 |---|---|---|---|---|
@@ -94,6 +94,7 @@ Endpoints: **98** · con prueba de integración: **98** · sin integración: **0
 | GET | `/api/v1/groups/{gid}/audit` | AuditQueryServiceTests | AccountAndPushTests, Spec004AdminCancelTests, Spec004AdminDeleteTests | EndpointAuthorizationSweepTests (sin token y token falso → 401), GroupIdorTests, RoleEscalationTests |
 | POST | `/api/v1/groups/{id}/invite-code/regenerate` | TextModerationPolicyTests, BlockedTermsMatcherTests, ListQueryTests | GroupAdminTests | EndpointAuthorizationSweepTests (sin token y token falso → 401), GroupIdorTests, RoleEscalationTests |
 | PATCH | `/api/v1/groups/{id}/invite-code` | TextModerationPolicyTests, BlockedTermsMatcherTests, ListQueryTests | GroupAdminTests | EndpointAuthorizationSweepTests (sin token y token falso → 401), GroupIdorTests, RoleEscalationTests |
+| POST | `/api/v1/groups/{id}/owner` | TextModerationPolicyTests, BlockedTermsMatcherTests, ListQueryTests | GroupAdminTests | EndpointAuthorizationSweepTests (sin token y token falso → 401) |
 | GET | `/api/v1/groups/{id}/members/me` | TextModerationPolicyTests, BlockedTermsMatcherTests, ListQueryTests | GroupAdminTests | EndpointAuthorizationSweepTests (sin token y token falso → 401), GroupIdorTests |
 | DELETE | `/api/v1/groups/{id}/members/me` | TextModerationPolicyTests, BlockedTermsMatcherTests, ListQueryTests | GroupAdminTests | EndpointAuthorizationSweepTests (sin token y token falso → 401), GroupIdorTests |
 | PATCH | `/api/v1/groups/{id}/members/{uid}` | TextModerationPolicyTests, BlockedTermsMatcherTests, ListQueryTests | GroupAdminTests | EndpointAuthorizationSweepTests (sin token y token falso → 401), GroupIdorTests, RoleEscalationTests |

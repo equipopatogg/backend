@@ -932,12 +932,13 @@ paths:
     post:
       tags: [Contracts]
       operationId: deleteContractByAdmin
-      summary: Eliminar un reto terminado (CON-10)
+      summary: Eliminar un reto en cualquier estado (CON-10)
       description: >-
-        Un administrador del grupo quita del historial un reto en estado final (fulfilled, cheating, expired o
-        cancelled), aunque se haya cumplido. No mueve puntos ni rachas; la auditoría conserva el registro. Después el
-        reto responde 404 y deja de aparecer en listas, fama y tramposos. Miembro sin rol admin → 403 NOT_GROUP_ADMIN;
-        reto activo o en votación → 409 INVALID_CONTRACT_STATE.
+        Un administrador del grupo quita del historial un reto en cualquier estado. Si está abierto, en curso o en
+        votación, primero se cancela con devolución de la fianza (closed_reason deleted_by_admin). Si ya terminó
+        (fulfilled, cheating, expired o cancelled) no mueve puntos ni rachas. La auditoría conserva el registro. Después
+        el reto responde 404 y deja de aparecer en listas, fama y tramposos. Miembro sin rol admin → 403
+        NOT_GROUP_ADMIN; si cambió a la vez → 409 INVALID_CONTRACT_STATE.
       security:
         - BearerAuth: []
       parameters:
@@ -2343,6 +2344,34 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/groups/{id}/owner:
+    post:
+      tags: [Groups]
+      operationId: transferGroupOwner
+      summary: Pasar el liderazgo del grupo (MEM-07)
+      description: >-
+        Solo el creador. La otra persona (miembro activo) queda como creadora y administradora y recibe un aviso
+        group_owner_transferred. Quien lo pasa sigue como administrador y ya puede salir con DELETE members/me.
+        No es el creador → 403 NOT_GROUP_OWNER; a sí mismo → 422; no es miembro → 404.
+      security:
+        - BearerAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: { type: string, description: Id del nuevo líder }
+      responses:
+        '200': { description: Grupo con el nuevo owner_id }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /api/v1/groups/{id}/members/me:
     get:
       tags: [Groups]
@@ -2360,7 +2389,7 @@ paths:
     delete:
       tags: [Groups]
       operationId: leaveGroup
-      summary: Salir del grupo (MEM-05); el creador no puede (409 OWNER_CANNOT_LEAVE)
+      summary: Salir del grupo (MEM-05); el creador primero pasa el liderazgo (MEM-07) o recibe 409 OWNER_CANNOT_LEAVE
       security:
         - BearerAuth: []
       parameters:

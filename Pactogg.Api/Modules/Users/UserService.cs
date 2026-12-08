@@ -52,7 +52,7 @@ public sealed partial class UserService
             {
                 var user = await _users.GetByIdAsync(userId, cancellationToken) ?? throw ApiException.Unauthorized();
                 var groups = await _members.CountActiveGroupsAsync(userId, cancellationToken);
-                return ToProfile(user, groups);
+                return ToProfile(user, groups, await _avatars.ReadUrlAsync(user, cancellationToken));
             },
             cancellationToken);
     }
@@ -128,7 +128,7 @@ public sealed partial class UserService
             cancellationToken);
 
         var groups = await _members.CountActiveGroupsAsync(userId, cancellationToken);
-        return ToProfile(updated, groups);
+        return ToProfile(updated, groups, await _avatars.ReadUrlAsync(updated, cancellationToken));
     }
 
     /// <summary>USR-07: sube la foto de perfil (moderada) y devuelve el perfil con avatar_url.</summary>
@@ -136,7 +136,7 @@ public sealed partial class UserService
     {
         var updated = await _avatars.UploadAsync(userId, content, contentType, cancellationToken);
         var groups = await _members.CountActiveGroupsAsync(userId, cancellationToken);
-        return ToProfile(updated, groups);
+        return ToProfile(updated, groups, await _avatars.ReadUrlAsync(updated, cancellationToken));
     }
 
     /// <summary>
@@ -170,15 +170,15 @@ public sealed partial class UserService
         return await _cache.GetOrCreateJsonAsync(
             $"users:public:{targetId}:{version}",
             ProfileTtl,
-            () => Task.FromResult(new PublicProfileResponse
+            async () => new PublicProfileResponse
             {
                 Id = target.Id.ToString(),
                 Nickname = target.Nickname,
                 AvatarId = target.AvatarId,
-                AvatarUrl = target.AvatarUrl,
+                AvatarUrl = await _avatars.ReadUrlAsync(target, cancellationToken),
                 Stats = ToStats(target.Stats),
                 CreatedAt = target.CreatedAt
-            }),
+            },
             cancellationToken);
     }
 
@@ -212,13 +212,13 @@ public sealed partial class UserService
         return new NicknameAvailabilityResponse { Nickname = value, Available = existing is null };
     }
 
-    private static ProfileResponse ToProfile(User user, int groupsCount) => new()
+    private static ProfileResponse ToProfile(User user, int groupsCount, string? avatarUrl) => new()
     {
         Id = user.Id.ToString(),
         Email = user.Email,
         Nickname = user.Nickname,
         AvatarId = user.AvatarId,
-        AvatarUrl = user.AvatarUrl,
+        AvatarUrl = avatarUrl,
         EmailVerified = user.EmailVerified,
         Stats = ToStats(user.Stats),
         GroupsCount = groupsCount,
