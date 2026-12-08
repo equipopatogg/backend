@@ -26,10 +26,6 @@ public sealed class Spec004AdminDeleteTests : IClassFixture<PactoggWebFactory>
         await Api.JoinAsync(doer, code);
 
         var contractId = await Api.CreateContractAsync(challenger, groupId, doerUser.Id);
-        var active = await admin.PostAsync($"/api/v1/contracts/{contractId}/delete", null);
-        active.StatusCode.Should().Be(HttpStatusCode.Conflict, "un reto activo se cancela primero");
-        (await Api.Code(active)).Should().Be("INVALID_CONTRACT_STATE");
-
         _factory.Contracts.Get(ObjectId.Parse(contractId)).Status = "fulfilled";
         var ledgerBefore = _factory.Ledger.Entries.Count;
 
@@ -47,6 +43,29 @@ public sealed class Spec004AdminDeleteTests : IClassFixture<PactoggWebFactory>
 
         var audit = await Api.Data(await admin.GetAsync($"/api/v1/groups/{groupId}/audit"));
         audit.EnumerateArray().Should().Contain(x => x.GetProperty("action").GetString() == "contract.deleted_by_admin");
+    }
+
+    [Theory]
+    [InlineData("open")]
+    [InlineData("in_progress")]
+    [InlineData("voting")]
+    public async Task CON10_AdminDeletesActiveContract_ItIsCancelledAndDisappears(string status)
+    {
+        var (admin, _) = await Api.RegisterAsync(_factory);
+        var (challenger, _) = await Api.RegisterAsync(_factory);
+        var (doer, doerUser) = await Api.RegisterAsync(_factory);
+        var (groupId, code) = await Api.CreateGroupAsync(admin);
+        await Api.JoinAsync(challenger, code);
+        await Api.JoinAsync(doer, code);
+        var contractId = await Api.CreateContractAsync(challenger, groupId, doerUser.Id);
+        _factory.Contracts.Get(ObjectId.Parse(contractId)).Status = status;
+
+        (await admin.PostAsync($"/api/v1/contracts/{contractId}/delete", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await admin.GetAsync($"/api/v1/contracts/{contractId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        var stored = _factory.Contracts.Get(ObjectId.Parse(contractId));
+        stored.Status.Should().Be("cancelled", "se cancela con devolución antes de quitarlo");
+        stored.ClosedReason.Should().Be("deleted_by_admin");
+        stored.DeletedAt.Should().NotBeNull();
     }
 
     [Fact]

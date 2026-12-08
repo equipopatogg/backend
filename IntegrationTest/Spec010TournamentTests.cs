@@ -263,6 +263,22 @@ public sealed class Spec010TournamentTests : IClassFixture<PactoggWebFactory>
         notifications.EnumerateArray().Should().Contain(x => x.GetProperty("type").GetString() == "tournament_cancelled");
     }
 
+    [Fact]
+    public async Task AC7_EveryCancelledTournament_NotifiesTheOtherGroups()
+    {
+        var a = await AdminGroupAsync("Organiza dos");
+        var b = await AdminGroupAsync("Juega dos");
+        foreach (var _ in Enumerable.Range(0, 2))
+        {
+            var (id, code) = await CreateAsync(a, entry: 10, size: 4);
+            await JoinAsync(b.Client, code, b.GroupId, null, null);
+            (await a.Client.PostAsync($"/api/v1/tournaments/{id}/cancel", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        _factory.Notifications.For(ObjectId.Parse(b.UserId)).Count(n => n.Type == "tournament_cancelled")
+            .Should().Be(2, "el segundo torneo cancelado del mismo grupo también avisa");
+    }
+
     // ---------------------------------------------------------------- TOR-06, TOR-07 y 010-R5b (una persona, un equipo)
 
     [Fact]

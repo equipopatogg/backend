@@ -291,7 +291,9 @@ public sealed class TournamentService
             reason == "by_organizer"
                 ? $"Se canceló el torneo de {cancelled.Game}. Se devolvió la inscripción."
                 : $"El torneo de {cancelled.Game} se canceló porque quedaron menos de 2 grupos. Se devolvió la inscripción.",
-            cancellationToken);
+            cancellationToken,
+            // Sin el id del torneo el aviso se deduplicaba por grupo: el segundo torneo cancelado del grupo ya no avisaba.
+            cancelled.Id.ToString());
         return cancelled;
     }
 

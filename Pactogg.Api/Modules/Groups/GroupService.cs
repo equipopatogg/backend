@@ -19,6 +19,7 @@ public sealed class GroupService
 {
     private const string InviteAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private readonly Pactogg.Api.Modules.Tournaments.MatchService _matches;
+    private readonly Pactogg.Api.Infrastructure.Storage.IObjectStorage _storage;
     private readonly IGroupRepository _groups;
     private readonly IGroupMemberRepository _members;
     private readonly IUserRepository _users;
@@ -39,9 +40,11 @@ public sealed class GroupService
         IModerationService moderation,
         IContractRepository contracts,
         NotificationService notifications,
-        Pactogg.Api.Modules.Tournaments.MatchService matches)
+        Pactogg.Api.Modules.Tournaments.MatchService matches,
+        Pactogg.Api.Infrastructure.Storage.IObjectStorage storage)
     {
         _matches = matches;
+        _storage = storage;
         _groups = groups;
         _members = members;
         _users = users;
@@ -250,21 +253,23 @@ public sealed class GroupService
                 var (items, hasMore) = await _members.ListByGroupAsync(group.Id, prefix, limit, cursorId, cancellationToken);
                 var users = (await _users.ListByIdsAsync(items.Select(x => x.UserId).ToArray(), cancellationToken))
                     .ToDictionary(x => x.Id);
-                var responses = items.Select(member =>
+                var responses = new List<GroupMemberResponse>();
+                foreach (var member in items)
                 {
                     users.TryGetValue(member.UserId, out var user);
-                    return new GroupMemberResponse
+                    responses.Add(new GroupMemberResponse
                     {
                         UserId = member.UserId.ToString(),
                         Nickname = user?.Nickname ?? member.NickLower,
                         AvatarId = user?.AvatarId ?? "default",
-                        AvatarUrl = user?.AvatarUrl,
+                        AvatarUrl = await Pactogg.Api.Modules.Users.AvatarService.ReadUrlAsync(_storage, user, cancellationToken),
                         Role = member.Role,
                         PointsBalance = member.PointsBalance,
                         JoinedAt = member.JoinedAt,
                         UpdatedAt = member.UpdatedAt == default ? member.JoinedAt : member.UpdatedAt
-                    };
-                }).ToList();
+                    });
+                }
+
                 var next = hasMore && items.Count > 0 ? items[^1].Id.ToString() : null;
                 return new PageSnapshot<GroupMemberResponse>(responses, next, hasMore);
             },
@@ -410,7 +415,7 @@ public sealed class GroupService
             dedupeSuffix: $"{request.Role}:{DateTime.UtcNow.Ticks}");
         await InvalidateAsync(group, target);
         var user = await _users.GetByIdAsync(target, cancellationToken);
-        return ToMemberResponse(updated, user);
+        return ToMemberResponse(updated, user, await Pactogg.Api.Modules.Users.AvatarService.ReadUrlAsync(_storage, user, cancellationToken));
     }
 
     /// <summary>MEM-04: expulsar. No al creador ni a uno mismo (para eso MEM-05).</summary>
@@ -445,13 +450,53 @@ public sealed class GroupService
             dedupeSuffix: DateTime.UtcNow.Ticks.ToString());
     }
 
-    /// <summary>MEM-05: salir del grupo. El creador no puede salir (ADM-D1).</summary>
+    /// <summary>
+    /// MEM-07: el creador pasa el liderazgo a otro miembro activo, que queda como creador y administrador. Quien lo
+    /// pasa sigue como administrador y ya puede salir del grupo (MEM-05).
+    /// </summary>
+    public async Task<GroupResponse> TransferOwnerAsync(ObjectId userId, string id, TransferOwnerRequest request, CancellationToken cancellationToken)
+    {
+        var (group, member) = await RequireMembershipAsync(userId, id, cancellationToken);
+        if (group.OwnerId != userId)
+        {
+            throw ApiException.Forbidden(ErrorCodes.NotGroupOwner, "Solo quien creó el grupo puede pasar el liderazgo.");
+        }
+
+        var target = ParseUser(request.UserId);
+        if (target == userId)
+        {
+            throw ApiException.Unprocessable(ErrorCodes.ValidationError, "Elige a otra persona del grupo.");
+        }
+
+        if (await _members.GetAsync(group.Id, target, cancellationToken) is null)
+        {
+            throw ApiException.NotFound("Esa persona no es miembro del grupo.");
+        }
+
+        var now = DateTime.UtcNow;
+        await _groups.SetOwnerAsync(group.Id, target, now, cancellationToken);
+        await _members.SetRoleAsync(group.Id, target, "admin", now, cancellationToken);
+        await _audit.AppendAsync("group.owner_transferred", userId, "group", group.Id, group.Id, new { new_owner = target.ToString() }, cancellationToken);
+        await _notifications.NotifyAsync(
+            [target],
+            "group_owner_transferred",
+            $"Ahora eres el líder de {group.Name}",
+            "Te pasaron el liderazgo del grupo: ya puedes administrarlo y eliminarlo.",
+            group.Id,
+            cancellationToken: cancellationToken,
+            dedupeSuffix: now.Ticks.ToString());
+        await InvalidateAsync(group, target);
+        var updated = await _groups.GetByIdAsync(group.Id, cancellationToken) ?? throw ApiException.NotFound("El grupo no existe.");
+        return ToResponse(updated, member.Role, member.PointsBalance);
+    }
+
+    /// <summary>MEM-05: salir del grupo. El creador no puede salir (ADM-D1) hasta pasar el liderazgo (MEM-07).</summary>
     public async Task LeaveAsync(ObjectId userId, string id, CancellationToken cancellationToken)
     {
         var (group, _) = await RequireMembershipAsync(userId, id, cancellationToken);
         if (group.OwnerId == userId)
         {
-            throw ApiException.Conflict(ErrorCodes.OwnerCannotLeave, "El creador no puede salir; puede eliminar el grupo.");
+            throw ApiException.Conflict(ErrorCodes.OwnerCannotLeave, "El creador no puede salir: primero pasa el liderazgo a otra persona o elimina el grupo.");
         }
 
         await DepartAsync(group, userId, "left", "member_left", cancellationToken);
@@ -463,7 +508,7 @@ public sealed class GroupService
     {
         var (_, member) = await RequireMembershipAsync(userId, id, cancellationToken);
         var user = await _users.GetByIdAsync(userId, cancellationToken);
-        return ToMemberResponse(member, user);
+        return ToMemberResponse(member, user, await Pactogg.Api.Modules.Users.AvatarService.ReadUrlAsync(_storage, user, cancellationToken));
     }
 
     /// <summary>USR-04: sale de todos sus grupos. Si era el creador, el grupo pasa al administrador (o miembro) más antiguo; si no queda nadie, se elimina (USR04-D1).</summary>
@@ -518,12 +563,12 @@ public sealed class GroupService
     private static ObjectId ParseUser(string id) =>
         ObjectId.TryParse(id, out var value) ? value : throw ApiException.NotFound("Esa persona no es miembro del grupo.");
 
-    private static GroupMemberResponse ToMemberResponse(GroupMember member, Pactogg.Api.Modules.Auth.Domain.User? user) => new()
+    private static GroupMemberResponse ToMemberResponse(GroupMember member, Pactogg.Api.Modules.Auth.Domain.User? user, string? avatarUrl) => new()
     {
         UserId = member.UserId.ToString(),
         Nickname = user?.Nickname ?? member.NickLower,
         AvatarId = user?.AvatarId ?? "default",
-        AvatarUrl = user?.AvatarUrl,
+        AvatarUrl = avatarUrl,
         Role = member.Role,
         PointsBalance = member.PointsBalance,
         JoinedAt = member.JoinedAt,

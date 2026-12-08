@@ -138,6 +138,16 @@ public static class GroupEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        // MEM-07: el creador pasa el liderazgo; después puede salir del grupo.
+        group.MapPost("/{id}/owner", async (string id, TransferOwnerRequest request, GroupService service, HttpContext context, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await service.TransferOwnerAsync(context.User.GetRequiredObjectId(), id, request, cancellationToken)))
+            .RequireAuthorization()
+            .AddEndpointFilter<ValidationFilter<TransferOwnerRequest>>()
+            .WithName("TransferGroupOwner")
+            .Produces<GroupResponse>()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group.MapPatch("/{id}/members/{uid}", async (string id, string uid, SetRoleRequest request, GroupService service, HttpContext context, CancellationToken cancellationToken) =>
                 ApiResults.Ok(await service.SetRoleAsync(context.User.GetRequiredObjectId(), id, uid, request, cancellationToken)))
             .RequireAuthorization()

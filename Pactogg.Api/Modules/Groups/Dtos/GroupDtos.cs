@@ -78,6 +78,13 @@ public sealed class SetInviteActiveRequest
 }
 
 /// <summary>MEM-03.</summary>
+/// <summary>MEM-07: a quién pasa el creador el liderazgo del grupo.</summary>
+public sealed class TransferOwnerRequest
+{
+    [Required(ErrorMessage = "Elige a quién le pasas el liderazgo.")]
+    public string UserId { get; set; } = string.Empty;
+}
+
 public sealed class SetRoleRequest
 {
     [Required, RegularExpression("^(admin|member)$", ErrorMessage = "role debe ser admin o member.")]

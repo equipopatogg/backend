@@ -89,6 +89,30 @@ public sealed class GroupAdminTests : IClassFixture<PactoggWebFactory>
     }
 
     [Fact]
+    public async Task MEM07_CreatorPassesLeadership_ThenCanLeave()
+    {
+        var (owner, ownerUser, friend, friendUser, groupId, _) = await SetupAsync();
+
+        var blocked = await owner.DeleteAsync($"/api/v1/groups/{groupId}/members/me");
+        blocked.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await Api.Code(blocked)).Should().Be("OWNER_CANNOT_LEAVE");
+
+        (await friend.PostAsJsonAsync($"/api/v1/groups/{groupId}/owner", new Dictionary<string, object?> { ["user_id"] = ownerUser.Id }))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden, "solo el creador pasa el liderazgo");
+        (await owner.PostAsJsonAsync($"/api/v1/groups/{groupId}/owner", new Dictionary<string, object?> { ["user_id"] = ownerUser.Id }))
+            .StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+
+        var passed = await owner.PostAsJsonAsync($"/api/v1/groups/{groupId}/owner", new Dictionary<string, object?> { ["user_id"] = friendUser.Id });
+        passed.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Api.Data(passed)).GetProperty("owner_id").GetString().Should().Be(friendUser.Id);
+        _factory.Notifications.For(ObjectId.Parse(friendUser.Id)).Should().Contain(n => n.Type == "group_owner_transferred");
+        (await Api.Data(await friend.GetAsync($"/api/v1/groups/{groupId}/members/me"))).GetProperty("role").GetString().Should().Be("admin");
+
+        (await owner.DeleteAsync($"/api/v1/groups/{groupId}/members/me")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await owner.GetAsync($"/api/v1/groups/{groupId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task KickedMember_ContractsCancelledBondRefunded_CanRejoinWithBalance()
     {
         var (owner, _, friend, friendUser, groupId, code) = await SetupAsync();
