@@ -2588,6 +2588,24 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationError' }
+  /api/v1/users/me/blocks:
+    get:
+      tags: [Reports]
+      operationId: listMyBlocks
+      summary: Personas que bloqueé (REP-06)
+      description: Ids de las personas que bloqueó la cuenta, para mostrar Desbloquear solo con ellas.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Lista de ids
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/users/{id}/block:
     post:
       tags: [Reports]

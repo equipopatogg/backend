@@ -81,6 +81,9 @@ public sealed class MongoBlockRepository : IBlockRepository
     public async Task<bool> IsBlockedAsync(ObjectId blockerId, ObjectId blockedId, CancellationToken cancellationToken) =>
         await _context.Blocks.Find(x => x.BlockerId == blockerId && x.BlockedId == blockedId).AnyAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<ObjectId>> ListBlockedAsync(ObjectId blockerId, CancellationToken cancellationToken) =>
+        await _context.Blocks.Find(x => x.BlockerId == blockerId).Limit(500).Project(x => x.BlockedId).ToListAsync(cancellationToken);
+
     public Task DeleteAllForUserAsync(ObjectId userId, CancellationToken cancellationToken) =>
         _context.Blocks.DeleteManyAsync(x => x.BlockerId == userId || x.BlockedId == userId, cancellationToken);
 }

@@ -138,7 +138,7 @@ Desde la v0.12.0 ya están todos los endpoints. Lo único pendiente es conectar 
 - **Miembro:** `GET /groups/{id}/members/me` (rol y saldo) y `DELETE /groups/{id}/members/me` (salir; el creador recibe `409 OWNER_CANNOT_LEAVE` hasta pasar el liderazgo). **MEM-07:** `POST /groups/{id}/owner` con `{"user_id"}` pasa el liderazgo a otro miembro (solo el creador); responde el grupo con el nuevo `owner_id` y después ya puede salir. Al salir o ser expulsado se cancelan sus retos activos y se devuelven las fianzas; si vuelve con el código, recupera su saldo.
 - **Borrar cuenta:** `DELETE /users/me` con cuerpo `{ "password": "…", "confirm": "ELIMINAR" }` → `204`. Después borra los tokens del celular y manda a la pantalla de inicio.
 - **Reportes:** `POST /reports` `{ group_id, target_type: evidence|comment|user, target_id, reason }` → `201` (`409 ALREADY_REPORTED` si repite; 10 por hora). Admin: `GET /groups/{gid}/reports`, `POST /reports/{id}/resolve` `{ action: dismiss|remove_content }`, `DELETE /groups/{gid}/content/{evidence|comment}/{id}`.
-- **Bloqueos:** `POST` / `DELETE /users/{id}/block` → `204`. Si te bloquearon, retar directamente a esa persona da `403 BLOCKED_BY_USER`.
+- **Bloqueos:** `POST` / `DELETE /users/{id}/block` → `204`. `GET /users/me/blocks` → ids que bloqueaste (para mostrar Desbloquear solo con ellos). Si te bloquearon, retar directamente a esa persona da `403 BLOCKED_BY_USER`.
 - **Detalles:** `GET /points/movements/{id}`, `GET /commitments/{id}`, `GET /groups/{gid}/commitments/summary` → `{ debo, me_deben }`, `GET /groups/{gid}/ranking` → `{ king, items }` (`king` no viene si hay empate).
 - Avisos nuevos: `group_role_changed`, `group_member_removed`, `group_owner_transferred`.
 

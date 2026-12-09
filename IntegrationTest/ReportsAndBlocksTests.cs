@@ -95,8 +95,12 @@ public sealed class ReportsAndBlocksTests : IClassFixture<PactoggWebFactory>
         });
         blocked.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Api.Code(blocked)).Should().Be("BLOCKED_BY_USER");
+        (await Api.Data(await friend.GetAsync("/api/v1/users/me/blocks"))).EnumerateArray().Select(x => x.GetString())
+            .Should().Equal(ownerUser.Id);
+        (await Api.Data(await owner.GetAsync("/api/v1/users/me/blocks"))).GetArrayLength().Should().Be(0);
 
         (await friend.DeleteAsync($"/api/v1/users/{ownerUser.Id}/block")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Api.Data(await friend.GetAsync("/api/v1/users/me/blocks"))).GetArrayLength().Should().Be(0);
         await Api.CreateContractAsync(owner, groupId, friendUser.Id);
         (await friend.PostAsync($"/api/v1/users/{friendUser.Id}/block", null)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
     }

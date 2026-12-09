@@ -1988,6 +1988,9 @@ public sealed class InMemoryBlockRepository : Pactogg.Api.Modules.Reports.IBlock
 
     public Task<bool> IsBlockedAsync(ObjectId blockerId, ObjectId blockedId, CancellationToken cancellationToken) => Task.FromResult(_items.ContainsKey((blockerId, blockedId)));
 
+    public Task<IReadOnlyList<ObjectId>> ListBlockedAsync(ObjectId blockerId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ObjectId>>(_items.Keys.Where(k => k.Item1 == blockerId).Select(k => k.Item2).ToList());
+
     public Task DeleteAllForUserAsync(ObjectId userId, CancellationToken cancellationToken)
     {
         foreach (var key in _items.Keys.Where(k => k.Item1 == userId || k.Item2 == userId).ToList()) _items.TryRemove(key, out _);

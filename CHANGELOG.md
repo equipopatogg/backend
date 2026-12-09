@@ -3,6 +3,7 @@
 Versión semántica (mayor.menor.parche). La versión de la API está en `GET /` y en la imagen Docker (etiqueta por SHA/fecha); la ruta pública es `/api/v1`. El detalle de cada versión y sus decisiones está en `Memoria.md` (sección 9).
 
 ## Sin publicar
+- **Bloqueos (REP-06):** `GET /api/v1/users/me/blocks` devuelve los ids que bloqueó la cuenta; la app muestra "Desbloquear" solo con ellos.
 - **Pasar el liderazgo del grupo (MEM-07):** `POST /api/v1/groups/{id}/owner` con `{"user_id"}`. El creador se lo pasa a otro miembro (queda como creador y administrador, con aviso `group_owner_transferred`) y después ya puede salir del grupo; antes recibía `409 OWNER_CANNOT_LEAVE` sin otra salida que eliminarlo.
 - **Eliminar retos en cualquier estado (CON-10):** el administrador también puede eliminar retos abiertos, en curso o en votación; se cancelan primero con devolución de la fianza (`closed_reason` `deleted_by_admin`).
 - **Moderación:** "gay", "homosexual", "lesbiana", "trans" y similares ya no cuentan como groserías: se cambian por "persona" antes de mandarse a Comprehend, que las marcaba como insulto. Los insultos ("joto", "maricón") siguen bloqueados por la lista local.

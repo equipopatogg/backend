@@ -57,6 +57,7 @@ public interface IBlockRepository
     Task<bool> TryBlockAsync(UserBlock block, CancellationToken cancellationToken);
     Task<bool> UnblockAsync(ObjectId blockerId, ObjectId blockedId, CancellationToken cancellationToken);
     Task<bool> IsBlockedAsync(ObjectId blockerId, ObjectId blockedId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<ObjectId>> ListBlockedAsync(ObjectId blockerId, CancellationToken cancellationToken);
     Task DeleteAllForUserAsync(ObjectId userId, CancellationToken cancellationToken);
 }
 
@@ -245,6 +246,10 @@ public sealed class ReportService
         }
     }
 
+    /// <summary>REP-06: a quiénes bloqueé, para mostrar "Desbloquear" solo con ellos.</summary>
+    public async Task<IReadOnlyList<string>> ListBlockedAsync(ObjectId userId, CancellationToken cancellationToken) =>
+        (await _blocks.ListBlockedAsync(userId, cancellationToken)).Select(id => id.ToString()).ToList();
+
     /// <summary>REP-06: quitar el bloqueo (idempotente).</summary>
     public async Task UnblockAsync(ObjectId userId, string targetUserId, CancellationToken cancellationToken)
     {
@@ -362,6 +367,10 @@ public static class ReportEndpoints
                 return Results.NoContent();
             })
             .WithTags("Reports").RequireAuthorization().WithName("BlockUser").Produces(StatusCodes.Status204NoContent);
+
+        app.MapGet("/api/v1/users/me/blocks", async (ReportService service, HttpContext context, CancellationToken cancellationToken) =>
+                ApiResults.Ok(await service.ListBlockedAsync(context.User.GetRequiredObjectId(), cancellationToken)))
+            .WithTags("Reports").RequireAuthorization().WithName("ListMyBlocks").Produces<IReadOnlyList<string>>();
 
         app.MapDelete("/api/v1/users/{id}/block", async (string id, ReportService service, HttpContext context, CancellationToken cancellationToken) =>
             {
