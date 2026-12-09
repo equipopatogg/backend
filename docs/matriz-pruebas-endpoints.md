@@ -6,7 +6,7 @@ Generada con `python3 scripts/matriz_pruebas.py` a partir de `api/openapi.yaml` 
 - **Integración:** pruebas que llaman a esa ruta con la API en memoria (`WebApplicationFactory`).
 - **Seguridad:** el barrido recorre las rutas registradas en la API, no una lista a mano.
 
-Endpoints: **99** · con prueba de integración: **99** · sin integración: **0**
+Endpoints: **100** · con prueba de integración: **100** · sin integración: **0**
 
 | Método | Ruta | Unitarias | Integración | Seguridad |
 |---|---|---|---|---|
@@ -107,5 +107,6 @@ Endpoints: **99** · con prueba de integración: **99** · sin integración: **0
 | GET | `/api/v1/groups/{gid}/reports` | ReportServiceTests | ReportsAndBlocksTests | EndpointAuthorizationSweepTests (sin token y token falso → 401), GroupIdorTests, RoleEscalationTests |
 | POST | `/api/v1/reports/{id}/resolve` | ReportServiceTests | ReportsAndBlocksTests | EndpointAuthorizationSweepTests (sin token y token falso → 401) |
 | DELETE | `/api/v1/groups/{gid}/content/{type}/{id}` | TextModerationPolicyTests, BlockedTermsMatcherTests, ListQueryTests | ReportsAndBlocksTests | EndpointAuthorizationSweepTests (sin token y token falso → 401), GroupIdorTests |
+| GET | `/api/v1/users/me/blocks` | ReportServiceTests | ReportsAndBlocksTests | EndpointAuthorizationSweepTests (sin token y token falso → 401) |
 | POST | `/api/v1/users/{id}/block` | ReportServiceTests | ReportsAndBlocksTests | EndpointAuthorizationSweepTests (sin token y token falso → 401) |
 | DELETE | `/api/v1/users/{id}/block` | ReportServiceTests | ReportsAndBlocksTests | EndpointAuthorizationSweepTests (sin token y token falso → 401) |
